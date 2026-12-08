@@ -145,27 +145,27 @@ WeWin/
 
 ## 当前生产部署
 
-生产入口为 **https://47.250.165.79**。阿里云运行Nginx、Gunicorn、独立调度和SQLite，N1存放在线图片原文件并运行媒体服务；阿里云缓存上限2GB。线上数据库位于 /var/lib/wewin，原图位于N1 wewin-media/objects，运行代码在 /srv/wewin/app；发布时独立管理代码与数据。
+生产入口为 **https://47.250.165.79**。阿里云运行Nginx、Gunicorn、独立调度、SQLite和完整图片原文件；N1及其他登记节点后台复制图片和备份。无节点或节点离线时，本地图片读写和备份继续。运行代码在 `/srv/wewin/app`，数据库和原图在 `/var/lib/wewin`，数据与源码分别管理。
 
 | 组成 | 源码入口 |
 | --- | --- |
 | 前端 | Page/；deploy/build_frontend.py |
 | 后端 | Server/；deploy/app.env.example；deploy/sync_runtime.py |
-| 在线图片存储 | media-service/；Server/utils/remote_media.py；Server/utils/media.py |
+| 在线图片与副本 | Server/utils/media.py、local_media.py、media_replication.py；节点media-service/ |
 | 备份与恢复 | deploy/backup.py、backup_exchange.py、restore_backup.py |
 | N1 运行监督 | deploy/n1/run_media.py；deploy/n1/install_backup.py |
 | 统一运维 | start.sh、stop.sh、deploy/service_control.py；Makefile |
 
-完整指引见 [DEPLOYMENT.md](DEPLOYMENT.md)、[部署导航](deploy/README.md)、[N1在线图片部署](deploy/N1-MEDIA.md) 和 [N1备份安装](deploy/n1/README.md)。
+完整指引见 [DEPLOYMENT.md](DEPLOYMENT.md)、[部署导航](deploy/README.md)、[本地优先部署](deploy/LOCAL-FIRST.md) 和 [N1备份安装](deploy/n1/README.md)。
 
 | 对象 | 生产位置 | 容量或规则 |
 | --- | --- | --- |
 | SQLite | Ali /var/lib/wewin/db.sqlite3 | 唯一在线主库 |
-| 图片原文件 | N1 ~/Documents/workplace_shop/wewin-media/objects/products | 不长期保留在阿里云 |
-| 图片缓存 | Ali /var/cache/wewin-media | 独立2GiB硬上限，淘汰目标1.5GiB |
+| 图片原文件 | Ali /var/lib/wewin/media/products | 完整本地副本；活跃原图不淘汰，保留5GiB空间 |
+| 旧图片缓存 | Ali /var/cache/wewin-media | 2GiB卷保留，不在当前在线读路径 |
 | 上传暂存 | Ali /var/lib/wewin-upload | 独立512MiB硬上限 |
-| 数据库/清单备份暂存 | Ali /var/backups/wewin | 512MiB预算检查，超限停止新增 |
-| 图片回收区 | N1 objects/.trash | 最多7天及5GiB，不等同独立备份 |
+| 数据库/清单备份 | Ali /var/backups/wewin | 小时快照，24批，512MiB预算；不等待远端确认 |
+| 图片回收区 | Ali media/.trash及节点回收区 | 最多7天及5GiB，不是永久历史备份 |
 
 源码提交与业务数据录入分别管理：生产数据库、图片、实际凭据和备份归档保存在仓库外，Git推送用于发布代码。
 
@@ -371,7 +371,7 @@ Company
 | 私有媒体端口 | Ali 127.0.0.1:10080 → N1 127.0.0.1:18080，不开放公网 |
 | N1管理FRP | 7000接入，6000转发SSH，限制来源 |
 
-线上数据库位于阿里云 `/var/lib/wewin`，图片原文件位于N1 `wewin-media/objects`。图片部署与故障表现见 [deploy/N1-MEDIA.md](deploy/N1-MEDIA.md)。开发环境使用 Django runserver 与 Vite，生产使用Nginx/Gunicorn及独立调度。
+线上数据库位于阿里云 `/var/lib/wewin`，完整图片原文件位于阿里云 `/var/lib/wewin/media`，N1及其他节点为异步副本。节点离线时本地业务继续，见 [deploy/LOCAL-FIRST.md](deploy/LOCAL-FIRST.md)。开发环境使用 Django runserver 与 Vite，生产使用Nginx/Gunicorn及独立调度。
 
 ---
 
@@ -400,7 +400,7 @@ adb -s <serial> install -r Android/app/build/outputs/apk/debug/app-debug.apk
 
 P0110 / Android17已验证登录、搜索分页、四类商品、SKU保留、图片、BOM、删除保护、离线恢复和会话持久化。完整结果与限制见 [真机验证报告](docs/android-device-validation-2026-11-26.md)。
 
-健康检查为 `/health/live/`、`/health/core/`、`/health/media/`、`/health/ready/`、`/health/backup/`。分别观察进程、数据库核心依赖、N1媒体、整体依赖和备份新鲜度。备份任务结果还需查看systemd日志，不能仅以备份健康200判定最近一次任务成功。
+健康检查为 `/health/live/`、`/health/core/`、`/health/media/`、`/health/ready/`、`/health/backup/`，另有 `/health/replication/` 单独报告节点与任务降级，不阻塞应用就绪。分别观察进程、数据库核心依赖、本地媒体、整体依赖和本地备份新鲜度。备份任务结果还需查看systemd日志，不能仅以备份健康200判定最近一次任务成功。
 
 ---
 
@@ -409,9 +409,12 @@ P0110 / Android17已验证登录、搜索分页、四类商品、SKU保留、图
 - [AGENTS.md](AGENTS.md)：面向开发者的仓库导航、约定与常见任务指引
 - [docs/CODE_WIKI.md](docs/CODE_WIKI.md)：逐模块代码导读
 - [docs/log.txt](docs/log.txt)：提交日志（倒序）
+- [docs/experience/](docs/experience/README.md)：远程登录、开发、部署和提交经验
 - [DEPLOYMENT.md](DEPLOYMENT.md)：部署与启停脚本说明
-- [deploy/N1-MEDIA.md](deploy/N1-MEDIA.md)：图片服务、专用隧道、缓存、迁移与恢复
+- [deploy/LOCAL-FIRST.md](deploy/LOCAL-FIRST.md)：本地优先、数据节点副本、独立备份与恢复
+- [deploy/N1-MEDIA.md](deploy/N1-MEDIA.md)：旧N1源站方案及历史对照
 - [docs/n1-media-validation-2026-11-26.md](docs/n1-media-validation-2026-11-26.md)：N1图片部署验收记录
+- [docs/local-first-validation-2026-12-08.md](docs/local-first-validation-2026-12-08.md)：本地存储、节点复制及独立备份验收
 - [docs/android-device-validation-2026-11-26.md](docs/android-device-validation-2026-11-26.md)：Android真机验证与修复记录
 - [document/](document/)：数据库设计、1688 API、业务模块等原始文档
 - [.trae/specs/](.trae/specs/)：各功能模块的需求与实现规格

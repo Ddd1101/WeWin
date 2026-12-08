@@ -1,6 +1,6 @@
 # WeWin 统一部署入口
 
-前端源码在 Page/，后端源码在 Server/，数据端源码在 deploy/；N1安装入口在 deploy/n1/。当前为阿里云在线SQLite + N1在线图片原文件，阿里云仅2GB有界缓存，访问 https://47.250.165.79。
+前端源码在 Page/，后端源码在 Server/，数据端源码在 deploy/；N1安装入口在 deploy/n1/。当前为阿里云本地SQLite和完整图片原文件，N1及其他数据节点异步复制，节点离线不阻塞业务，访问 https://47.250.165.79。
 
 ## 生产服务启停（阿里云）
 
@@ -9,12 +9,12 @@
 ```bash
 bash start.sh                  # 数据定时任务 → 后端/唯一调度 → Nginx
 bash stop.sh --dry-run          # 查看停止范围，不执行
-bash stop.sh                   # 停止本项目 Web、后端及三个定时任务
+bash stop.sh                   # 停止本项目Web、后端及数据服务/定时任务
 python3 deploy/service_control.py all status
 
 bash start_frontend.sh          # Nginx :80/:443
 bash start_backend.sh           # Gunicorn 127.0.0.1:8003 + 调度
-bash start_data.sh              # 备份/媒体探测/证书续期定时器
+bash start_data.sh              # 后台副本服务及备份/媒体探测/证书续期定时器
 # 对应 stop_frontend.sh / stop_backend.sh / stop_data.sh
 ```
 
@@ -36,7 +36,7 @@ python3 deploy/sync_runtime.py --destination /srv/wewin/app --apply
 
 ## N1 数据端
 
-按 [deploy/n1/README.md](deploy/n1/README.md) 将三份备份脚本从本仓库安装到 N1。安装工具校验专用密钥已在仓库外配置，精确维护自己的cron块，保留FRP和其他任务。N1除数据库/媒体清单备份外，还运行在线图片服务和独立SSH媒体隧道；安装与迁移见 [deploy/N1-MEDIA.md](deploy/N1-MEDIA.md)。数据库仍留在阿里云。
+按 [deploy/n1/README.md](deploy/n1/README.md) 将备份客户端脚本从本仓库安装到 N1。安装工具校验专用密钥已在仓库外配置，精确维护自己的cron块，保留FRP和其他任务。N1运行可选图片副本服务和独立SSH隧道；安装与迁移见 [deploy/LOCAL-FIRST.md](deploy/LOCAL-FIRST.md)。数据库仍留在阿里云。
 
 ## 开发环境与日志
 

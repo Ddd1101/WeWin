@@ -40,18 +40,18 @@
 - **构建**：JDK17、Android SDK34、Gradle Wrapper8.5；生产默认 HTTPS，参数见 `Android/README.md`
 - **验收**：P0110 / Android17 已完成指定企业负责人账号真机验证；正式签名发布及其他版本/角色另行验证
 
-### N1 媒体服务（media-service/）
+### 数据节点媒体服务（media-service/）
 - **实现**：Go 标准库，构建工具链 Go 1.27.4，部署为 ARM64 独立程序
-- **职责**：图片原文件读写、哈希校验、原子发布、空间保护、回收区和媒体清单
+- **职责**：图片副本读写、哈希校验、原子发布、空间保护、回收区和媒体清单
 - **链路**：N1 主动连接阿里云 SSH22，反向映射 Ali `127.0.0.1:10080` → N1 `127.0.0.1:18080`
-- **数据位置**：N1 `~/Documents/workplace_shop/wewin-media/objects`；数据库仍在阿里云
+- **数据位置**：阿里云原图在 `/var/lib/wewin/media`，N1 `wewin-media/objects`及其他节点为异步副本；数据库仍在阿里云
 - **运行监督**：`deploy/n1/run_media.py` 管理媒体进程和专用隧道，独占锁防止重复实例
 
 ### 部署与运维（deploy/）
 - Nginx、systemd 服务与 timer 配置，前端构建、运行代码同步及统一启停入口
 - 数据库/媒体清单备份、校验传输、联合恢复，以及 N1 安装与监督脚本
-- `deploy/` 维护配置和运维工具，图片实际读写逻辑位于 `media-service/`
-- 完整指引见 `DEPLOYMENT.md`、`deploy/N1-MEDIA.md`
+- `deploy/` 维护配置和运维工具，本地图片读写位于 `Server/utils/`，节点副本读写位于 `media-service/`
+- 完整指引见 `DEPLOYMENT.md`、`deploy/LOCAL-FIRST.md`
 
 ### 独立脚本（AliData/）
 - 独立 Python 脚本，直连 1688 OpenAPI，含销售/利润汇算与服装利润命令行入口
@@ -224,7 +224,7 @@ Company（企业）
 5. **前端向后兼容**：`src/api/index.js` 同时支持命名导出与默认导出，修改 API 模块时保持两种导出方式均可用。
 6. **数据库表名**：模型 `Meta.db_table` 显式指定表名（如 `product` 而非 `store_product`），新增模型需遵循此约定。
 7. **时区**：`TIME_ZONE = "Asia/Shanghai"`，`USE_TZ = True`，时间字段统一 UTC 存储、前端按需转换。
-8. **文件上传**：商品图片上传至 `products/%Y/%m/%d/`，开发 `MEDIA_ROOT = Server/media`，生产在线原文件使用N1 `wewin-media/objects`，阿里云缓存仅2GB，单文件上限 100MB。
+8. **文件上传**：商品图片上传至 `products/%Y/%m/%d/`，开发 `MEDIA_ROOT = Server/media`，生产原文件位于阿里云 `/var/lib/wewin/media`，数据节点持有异步副本，单文件上限 100MB。
 9. **规划文档**：`.trae/specs/` 下为各模块 PRD，`.trae/documents/` 下为分析与计划文档，开发新功能前应先查阅对应 spec。
 10. **提交日志**：每次 `git commit` 后必须在 `docs/log.txt` 追加一条记录，按提交时间**倒序**排列（最新在最上面），格式与步骤见「常见任务指引 → 提交代码与更新日志」。
 
@@ -271,7 +271,7 @@ python3 deploy/service_control.py all status
 
 ### 数据库备份
 ```bash
-systemctl start wewin-backup    # 生产：数据库快照 + N1 媒体清单，不包含图片内容
+systemctl start wewin-backup    # 生产：数据库快照 + 本地媒体清单，不包含图片内容
 # 开发SQLite备份：cd Server && python backup_db.py --keep 10
 ```
 
@@ -291,7 +291,7 @@ python profit_counting.py [--start YYYY-MM-DD] [--end YYYY-MM-DD] [--shops 店�
 
 ## 生产部署与数据端代码入口
 
-当前线上图片原文件存放N1，阿里云SQLite保留本地，图片缓存硬上限2GB。媒体模块为 `media-service/` 和 `Server/utils/remote_media.py`，部署指引 `deploy/N1-MEDIA.md`。新增图片写入不得回落到阿里云原文件目录，数据库备份不得包含全量图片。
+当前采用本地优先：阿里云SQLite和完整图片原文件为权威数据，N1及其他节点异步复制。媒体模块为 `Server/utils/media.py`、`local_media.py`、`media_replication.py` 和节点 `media-service/`，部署指引 `deploy/LOCAL-FIRST.md`。节点故障不阻塞本地图片读写与数据库备份；生产库、原图及凭据保留在仓库外。
 
 - `Page/` 为前端源码，`Server/` 为后端源码，`deploy/` 为服务配置、联合备份与恢复代码。
 - 统一启停使用 `start.sh` / `stop.sh` 或 `deploy/service_control.py`，支持 `--dry-run`，不恢复旧 runserver/8080 启动方式。
@@ -325,13 +325,13 @@ adb -s <serial> install -r Android/app/build/outputs/apk/debug/app-debug.apk
 
 ## 图片存储开发与验证约定
 
-1. `media-service/main.go` 负责 N1 文件操作，`Server/utils/remote_media.py` 负责后端远程存储，`Server/utils/media.py` 负责上传校验和引用/清理队列。
-2. 远程上传先完成文件校验和写入，再在短数据库事务内更新引用；网络写入不得长期持有 SQLite 事务锁。
-3. 删除与替换通过 `cleanup_media` 任务再次核对引用后回收文件并失效缓存。写入结果不确定时保留现场，不盲目删除或重试业务写入。
-4. 阿里云缓存使用独立 2GiB 文件系统，淘汰目标 1.5GiB；上传暂存使用独立 512MiB 文件系统。数据库备份使用 512MiB预算检查，不与文件系统硬上限混淆。
-5. N1 断线时缓存图可读，未缓存图片和图片写操作返回503，登录/订单/文字业务保持独立。N1 同机回收区不是独立设备备份。
-6. 变更验证按范围选择：Django `store.test_deployment` / `store.test_remote_media`；`python3 -m unittest discover -s deploy -p 'test_*.py'`；在 `media-service/` 执行 `go test -race ./...`。
-7. 联合恢复须提供 N1 原文件或回收区并核对哈希；只恢复数据库和清单时，不能声明图片已恢复。
+1. `local_media.py`负责本地原子发布，`media.py`负责上传事务，`media_replication.py`与`media_object/media_replica`负责持久副本任务；`media-service/`仅作为节点副本服务。
+2. 本地上传先完成文件校验和原子发布，再在短数据库事务内更新引用；网络写入不得长期持有 SQLite 事务锁。
+3. 删除与替换通过 `cleanup_media` 任务再次核对引用后回收文件并同步删除状态。写入结果不确定时保留现场，不盲目删除或重试业务写入。
+4. 阿里云保留完整原图，不淘汰活跃文件；旧2GiB缓存卷退出在线读路径。上传暂存512MiB，数据库备份预算512MiB，24批轮换，不依赖节点确认。
+5. 节点离线或无节点时，本地图片读写、文字业务和备份继续；同步降级只影响replication健康，不影响ready。保持5GiB本地剩余空间，禁止淘汰活跃原图。
+6. 变更验证按范围选择：Django `store.test_deployment` / `store.test_remote_media` / `store.test_local_media`；`python3 -m unittest discover -s deploy -p 'test_*.py'`；在 `media-service/` 执行 `go test -race ./...`。
+7. 联合恢复须提供本地或节点原文件/回收区并核对哈希；只恢复数据库和清单时，不能声明图片已恢复。
 
 ---
 
