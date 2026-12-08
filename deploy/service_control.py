@@ -7,7 +7,7 @@ import subprocess
 GROUPS = {
     'frontend': ['nginx.service'],
     'backend': ['wewin.service', 'wewin-scheduler.service'],
-    'data': ['wewin-backup.timer', 'wewin-storage-check.timer', 'wewin-cert-renew.timer', 'wewin-media-cleanup.timer'],
+    'data': ['wewin-media-replication', 'wewin-backup.timer', 'wewin-storage-check.timer', 'wewin-cert-renew.timer', 'wewin-media-cleanup.timer'],
 }
 
 

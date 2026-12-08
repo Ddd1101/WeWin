@@ -7,7 +7,7 @@ from pathlib import Path
 import shutil
 import sqlite3
 import tarfile
-from backup import verify_archive
+from backup import verify_archive, database_connection
 
 
 def restore(archive_path, destination, media_root=None):
@@ -20,7 +20,7 @@ def restore(archive_path, destination, media_root=None):
             target.parent.mkdir(parents=True, exist_ok=True)
             with open(target, 'wb') as out:
                 shutil.copyfileobj(archive.extractfile(member), out)
-    with sqlite3.connect('file:' + str(destination / 'db.sqlite3') + '?mode=ro', uri=True) as db:
+    with database_connection('file:' + str(destination / 'db.sqlite3') + '?mode=ro', uri=True) as db:
         assert db.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
         assert not db.execute('PRAGMA foreign_key_check').fetchall()
         tables = [row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
@@ -31,33 +31,35 @@ def restore(archive_path, destination, media_root=None):
     missing = [name for name in images if not (source_media / name).is_file()]
     if external and not media_root:
         inventory = json.loads((destination / 'media-manifest.json').read_text())
-        missing = inventory['missing']
+        missing = sorted(set(inventory['references']))
+        verified = False
     verified = not external or media_root is not None
+    corrupt = []
     if external and media_root:
-        import hashlib
-        for item in json.loads((destination / 'media-manifest.json').read_text())['files']:
-            path = media_root / item['name']
-            if not path.is_file():
-                candidates = []
-                for metadata in (media_root / '.trash').glob('*/metadata.json'):
-                    record = json.loads(metadata.read_text())
-                    if record.get('name') == item['name']:
-                        candidates.append(metadata.parent / 'image')
-                matching = [candidate for candidate in candidates if candidate.is_file()]
-                if not matching:
-                    raise FileNotFoundError(item['name'])
-                path = matching[-1]
-            with open(path, 'rb') as f:
-                h = hashlib.sha256()
-                for chunk in iter(lambda: f.read(1024 * 1024), b''):
-                    h.update(chunk)
-            if h.hexdigest() != item['sha256']:
-                raise ValueError('External media checksum mismatch')
-            recovered = destination / 'media' / item['name']
+        from media_files import find_image, image_path
+        from backup import digest
+        inventory = json.loads((destination / 'media-manifest.json').read_text())
+        missing = []
+        for item in inventory['files']:
+            source = find_image(media_root, item['name'])
+            if source is None:
+                missing.append(item['name'])
+                continue
+            if digest(source) != item['sha256']:
+                corrupt.append(item['name'])
+                continue
+            recovered = image_path(destination / 'media', item['name'])
             recovered.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(path, recovered)
-        missing = [name for name in images if not (destination / 'media' / name).is_file()]
-    result = {'batch': manifest['batch'], 'integrity': 'ok', 'foreign_keys': 'ok', 'tables': counts, 'image_references': len(images), 'missing_images': missing, 'media_verified': verified, 'media_external': external}
+            shutil.copyfile(source, recovered)
+        missing = sorted(set(missing) | {name for name in images if not image_path(destination / 'media', name).is_file()})
+        verified = not missing and not corrupt
+    elif not external:
+        verified = not missing
+    # Restored task leases must never replay old deletions without reconciliation.
+    with database_connection(str(destination / 'db.sqlite3')) as db:
+        if 'media_replica' in tables:
+            db.execute('DELETE FROM media_replica')
+    result = {'batch': manifest['batch'], 'integrity': 'ok', 'foreign_keys': 'ok', 'tables': counts, 'image_references': len(images), 'missing_images': missing, 'media_verified': verified, 'corrupt_images': corrupt, 'media_external': external}
     (destination / 'restore-report.json').write_text(json.dumps(result, ensure_ascii=False, indent=2))
     return result
 

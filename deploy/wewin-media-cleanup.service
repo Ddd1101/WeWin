@@ -2,7 +2,7 @@
 Description=WeWin unreferenced media cleanup
 [Service]
 Type=oneshot
-User=root
+User=wewin
 Group=root
 WorkingDirectory=/srv/wewin/app/Server
 EnvironmentFile=/etc/wewin/app.env
@@ -11,4 +11,4 @@ TimeoutStartSec=120
 UMask=0027
 NoNewPrivileges=true
 ProtectSystem=strict
-ReadWritePaths=/var/lib/wewin /var/cache/wewin-media
+ReadWritePaths=/var/lib/wewin

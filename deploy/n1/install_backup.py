@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import tempfile
 
-FILES = ('backup.py', 'backup_exchange.py', 'restore_backup.py')
+FILES = ('backup.py', 'backup_exchange.py', 'restore_backup.py', 'media_files.py')
 BEGIN = '# BEGIN WEWIN BACKUP'
 END = '# END WEWIN BACKUP'
 
@@ -36,7 +36,7 @@ def managed_cron(existing, entry, script_path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--source', type=Path, required=True, help='Repository deploy directory containing the three client scripts')
+    parser.add_argument('--source', type=Path, required=True, help='Repository deploy directory containing the client scripts')
     parser.add_argument('--root', type=Path, required=True, help='Existing backup directory containing id_ed25519 and known_hosts')
     parser.add_argument('--host', required=True, help='Pinned SSH exporter, e.g. root@47.250.165.79')
     parser.add_argument('--python', default='/usr/bin/python3')

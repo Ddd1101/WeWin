@@ -56,7 +56,14 @@ def pull(root, host, identity, known_hosts):
                 partial = target.with_suffix('.part')
                 try:
                     with open(partial, 'wb') as out:
-                        subprocess.run(ssh + ['get ' + batch], stdout=out, check=True, timeout=1200)
+                        try:
+                            subprocess.run(ssh + ['get ' + batch], stdout=out, check=True, timeout=1200)
+                        except subprocess.CalledProcessError:
+                            available = json.loads(subprocess.check_output(ssh + ['list'], timeout=60))
+                            if not any(item['batch'] == batch for item in available):
+                                print('Expired backup batch skipped:', batch)
+                                continue
+                            raise
                     if partial.stat().st_size != info['size'] or digest(partial) != info['sha256']:
                         raise ValueError('Transfer checksum mismatch')
                     verify_archive(partial)

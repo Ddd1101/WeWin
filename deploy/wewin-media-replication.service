@@ -1,0 +1,18 @@
+[Unit]
+Description=WeWin asynchronous local media replication
+After=network-online.target
+[Service]
+User=wewin
+Group=wewin
+WorkingDirectory=/srv/wewin/app/Server
+EnvironmentFile=/etc/wewin/app.env
+ExecStart=/opt/wewin-venv/bin/python manage.py run_media_replication
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=180
+UMask=0027
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/wewin
+[Install]
+WantedBy=multi-user.target

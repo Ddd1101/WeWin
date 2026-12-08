@@ -25,7 +25,7 @@ class BackupTests(unittest.TestCase):
         self.output = self.root / 'batches'
 
     def test_joint_restore_preserves_precision_and_content(self):
-        info = create_batch(self.database, self.media, self.output, self.root / 'lock')
+        info = create_batch(self.database, self.media, self.output, self.root / 'lock', local_only=False)
         archive = self.output / (info['batch'] + '.tar.gz')
         destination = self.root / 'restored'
         report = restore(archive, destination)
@@ -79,7 +79,7 @@ class RemoteBackupTests(BackupTests):
         def fetch(*args, **kwargs):
             yield io.BytesIO(json.dumps(inventory).encode())
         with patch.dict(os.environ, {'MEDIA_ORIGIN_URL': 'http://127.0.0.1:10080', 'MEDIA_ORIGIN_READ_TOKEN': 'test-token'}), patch('urllib.request.urlopen', fetch):
-            info = create_batch(self.database, self.media, self.output, self.root / 'lock')
+            info = create_batch(self.database, self.media, self.output, self.root / 'lock', local_only=False)
         archive = self.output / (info['batch'] + '.tar.gz')
         with tarfile.open(archive) as packed:
             self.assertIn('media-manifest.json', packed.getnames())

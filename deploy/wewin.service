@@ -2,7 +2,7 @@
 Description=WeWin Gunicorn
 After=network-online.target
 Wants=network-online.target
-RequiresMountsFor=/var/lib/wewin-upload /var/cache/wewin-media
+RequiresMountsFor=/var/lib/wewin /var/lib/wewin-upload
 
 [Service]
 User=wewin

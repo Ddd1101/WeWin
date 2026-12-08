@@ -15,12 +15,15 @@ def supervise(root, role):
     if role == 'origin':
         command = [str(root / 'bin/wewin-media'), str(root / 'origin.json')]
     else:
+        remote_port = config.get('remote_port', 10080)
+        if isinstance(remote_port, bool) or not isinstance(remote_port, int) or not 1024 <= remote_port <= 65535:
+            raise ValueError('Invalid private relay port')
         command = ['ssh', '-NT', '-i', str(root / 'id_ed25519'), '-o', 'IdentitiesOnly=yes',
                    '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
                    '-o', 'UserKnownHostsFile=' + str(root / 'known_hosts'),
                    '-o', 'ConnectTimeout=10', '-o', 'ExitOnForwardFailure=yes',
                    '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=3',
-                   '-R', '127.0.0.1:10080:127.0.0.1:18080', config['host']]
+                   '-R', '127.0.0.1:%s:127.0.0.1:18080' % remote_port, config['host']]
     with open(root / (role + '.lock'), 'a') as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

@@ -1,6 +1,6 @@
-# WeWin 部署导航（N1在线图片）
+# WeWin 部署导航（本地优先）
 
-当前已改为阿里云应用与SQLite、N1在线图片原文件。阿里云缓存硬上限2GB，上传暂存512MB，数据库备份暂存512MB。完整新指引见 [N1-MEDIA.md](N1-MEDIA.md)。以下云侧原媒体方案的步骤作为历史回退参考，生产必须使用N1配置。
+当前采用阿里云本地完整图片和SQLite、数据节点异步副本。节点离线不影响图片读写或本地数据库备份。当前配置与切换步骤见 [LOCAL-FIRST.md](LOCAL-FIRST.md)；以下旧源站细节保留供历史对照。
 
 ## 当前部署
 
@@ -12,7 +12,7 @@
 | Python 环境 | `/opt/wewin-venv`，Python 3.12 / Django 5.2.19 |
 | Web 产物 / Django 静态文件 | `/srv/wewin/web` / `/srv/wewin/static` |
 | 生产配置 | `/etc/wewin/app.env`，root:wewin，0640 |
-| SQLite / 在线图片 | Ali `/var/lib/wewin/db.sqlite3` / N1 `~/Documents/workplace_shop/wewin-media/objects` |
+| SQLite / 在线图片 | Ali `/var/lib/wewin/db.sqlite3` / `/var/lib/wewin/media`；N1为可选副本 |
 | 缓存 / 上传暂存 | `/var/cache/wewin-media`（2GB）/ `/var/lib/wewin-upload`（512MB） |
 | 写入屏障 / 调度独占锁 | `/var/lib/wewin/writes.lock` / `scheduler.lock` |
 | 阿里云备份批次 | `/var/backups/wewin` |

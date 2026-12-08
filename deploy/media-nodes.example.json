@@ -1,0 +1,11 @@
+{
+  "nodes": [
+    {
+      "id": "n1",
+      "url": "http://127.0.0.1:10080",
+      "credentials_file": "/etc/wewin/nodes/n1.json",
+      "enabled": true,
+      "backup_ack_file": "/var/lib/wewin/backup-status.json"
+    }
+  ]
+}
