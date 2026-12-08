@@ -2,6 +2,8 @@ package com.wewin.app.ui.products
 
 import android.app.Application
 import android.net.Uri
+import androidx.core.content.FileProvider
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.wewin.app.data.remote.RetrofitClient
@@ -82,6 +84,7 @@ data class ProductEditUiState(
     val accessoryComponents: List<AccessoryComponent> = emptyList(),
     // 图片
     val imageUri: Uri? = null,
+    val isCapturing: Boolean = false,
     val removeImage: Boolean = false,
     val fabric: String = "",
     val clothingSize: String = "",
@@ -93,13 +96,21 @@ data class ProductEditUiState(
 
 class ProductEditViewModel(
     private val productId: Int?,
-    application: Application
+    application: Application,
+    private val savedState: SavedStateHandle = SavedStateHandle()
 ) : AndroidViewModel(application) {
 
     private val apiService = RetrofitClient.apiService
+    private val cameraFiles = CameraCaptureFiles(File(application.cacheDir, "product-camera"))
+
 
     private val _uiState = MutableStateFlow(
-        ProductEditUiState(isEditMode = productId != null)
+        ProductEditUiState(
+            isEditMode = productId != null,
+            imageUri = savedState.get<String>("selected_image_uri")?.let(Uri::parse),
+            removeImage = savedState["remove_image"] ?: false,
+            isCapturing = savedState.get<String>("pending_camera_path") != null
+        )
     )
     val uiState: StateFlow<ProductEditUiState> = _uiState.asStateFlow()
 
@@ -111,6 +122,8 @@ class ProductEditViewModel(
     }
 
     init {
+        val retainedPhotos = setOfNotNull(savedState.get<String>("pending_camera_path"), savedState.get<String>("selected_camera_path"))
+        viewModelScope.launch(Dispatchers.IO) { cameraFiles.prune(retainedPhotos) }
         if (productId != null) {
             loadDetail()
         }
@@ -273,16 +286,75 @@ class ProductEditViewModel(
     }
 
     fun removeImage() {
+        if (_uiState.value.isSubmitting || _uiState.value.isCapturing) return
+        cameraFiles.delete(savedState["selected_camera_path"])
+        savedState["selected_camera_path"] = null
+        savedState["selected_image_uri"] = null
+        savedState["remove_image"] = true
         _uiState.update { it.copy(imageUri = null, removeImage = true, error = null) }
     }
 
     fun setImageUri(uri: Uri?) {
+        if (uri == null || _uiState.value.isSubmitting || _uiState.value.isCapturing) return
+        cameraFiles.delete(savedState["selected_camera_path"])
+        savedState["selected_camera_path"] = null
+        savedState["selected_image_uri"] = uri.toString()
+        savedState["remove_image"] = false
         _uiState.update { it.copy(imageUri = uri, removeImage = false, error = null) }
+    }
+
+    fun beginCameraCapture(): Uri? {
+        if (_uiState.value.isSubmitting || _uiState.value.isCapturing) return null
+        try {
+            cameraFiles.delete(savedState["pending_camera_path"])
+            val file = cameraFiles.create()
+            savedState["pending_camera_path"] = file.path
+            val uri = FileProvider.getUriForFile(getApplication(), getApplication<Application>().packageName + ".camera-files", file)
+            _uiState.update { it.copy(isCapturing = true, error = null) }
+            return uri
+        } catch (e: Exception) {
+            cameraFiles.delete(savedState["pending_camera_path"])
+            savedState["pending_camera_path"] = null
+            _uiState.update { it.copy(isCapturing = false, error = "无法准备拍照文件，请检查手机存储空间") }
+            return null
+        }
+    }
+
+    fun finishCameraCapture(success: Boolean) {
+        val path = savedState.get<String>("pending_camera_path")
+        if (path == null) {
+            _uiState.update { it.copy(isCapturing = false) }
+            return
+        }
+        val file = if (success) cameraFiles.valid(path) else null
+        savedState["pending_camera_path"] = null
+        if (file != null) {
+            val uri = FileProvider.getUriForFile(getApplication(), getApplication<Application>().packageName + ".camera-files", file)
+            cameraFiles.delete(savedState["selected_camera_path"])
+            savedState["selected_camera_path"] = file.path
+            savedState["selected_image_uri"] = uri.toString()
+            savedState["remove_image"] = false
+            _uiState.update { it.copy(imageUri = uri, isCapturing = false, removeImage = false, error = null) }
+        } else {
+            cameraFiles.delete(path)
+            _uiState.update { it.copy(isCapturing = false, error = if (success) "照片为空或超过100MB，请重新拍照" else null) }
+        }
+    }
+
+    fun cameraLaunchFailed() {
+        finishCameraCapture(false)
+        _uiState.update { it.copy(error = "无法打开相机，请确认手机已安装可用的相机应用") }
+    }
+
+    override fun onCleared() {
+        cameraFiles.delete(savedState["pending_camera_path"])
+        cameraFiles.delete(savedState["selected_camera_path"])
+        super.onCleared()
     }
 
     fun submit() {
         val current = _uiState.value
-        if (current.isSubmitting) return
+        if (current.isSubmitting || current.isCapturing) return
 
         // 校验必填
         if (current.code.isBlank()) {

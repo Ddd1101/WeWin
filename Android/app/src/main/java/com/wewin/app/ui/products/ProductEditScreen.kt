@@ -1,5 +1,6 @@
 package com.wewin.app.ui.products
 
+import android.content.ActivityNotFoundException
 import android.app.Application
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
@@ -64,6 +66,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
@@ -80,10 +84,11 @@ fun ProductEditScreen(
     val viewModel: ProductEditViewModel = viewModel(
         factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+            override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T =
                 ProductEditViewModel(
                     productId,
-                    context.applicationContext as Application
+                    context.applicationContext as Application,
+                    extras.createSavedStateHandle()
                 ) as T
         }
     )
@@ -96,6 +101,19 @@ fun ProductEditScreen(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
         if (uri != null) viewModel.setImageUri(uri)
+    }
+
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        viewModel.finishCameraCapture(success)
+    }
+    val takePhoto: () -> Unit = {
+        focusManager.clearFocus()
+        keyboard?.hide()
+        viewModel.beginCameraCapture()?.let { uri ->
+            try { camera.launch(uri) }
+            catch (e: ActivityNotFoundException) { viewModel.cameraLaunchFailed() }
+            catch (e: SecurityException) { viewModel.cameraLaunchFailed() }
+        }
     }
 
     LaunchedEffect(uiState.submitSuccess) {
@@ -119,7 +137,7 @@ fun ProductEditScreen(
                 actions = {
                     IconButton(
                         onClick = submit,
-                        enabled = !uiState.isSubmitting && !uiState.isLoading
+                        enabled = !uiState.isSubmitting && !uiState.isLoading && !uiState.isCapturing
                     ) {
                         if (uiState.isSubmitting) {
                             CircularProgressIndicator(
@@ -154,6 +172,7 @@ fun ProductEditScreen(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                         )
                     },
+                    onTakePhoto = takePhoto,
                     onSubmit = submit,
                     onChange = viewModel::updateForm,
                     onRemoveImage = viewModel::removeImage,
@@ -168,6 +187,7 @@ fun ProductEditScreen(
 private fun ProductEditContent(
     uiState: ProductEditUiState,
     onPickImage: () -> Unit,
+    onTakePhoto: () -> Unit,
     onSubmit: () -> Unit,
     onChange: ((ProductEditUiState) -> ProductEditUiState) -> Unit,
     onRemoveImage: () -> Unit,
@@ -184,6 +204,14 @@ private fun ProductEditContent(
         if (uiState.error != null) item { ErrorBanner(error = uiState.error) }
         item {
             ImagePickerSection(uiState = uiState, onPickImage = onPickImage)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = onTakePhoto, enabled = !uiState.isSubmitting && !uiState.isCapturing, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Filled.PhotoCamera, contentDescription = null)
+                    Spacer(Modifier.size(8.dp))
+                    Text("拍照")
+                }
+                OutlinedButton(onClick = onPickImage, enabled = !uiState.isSubmitting && !uiState.isCapturing, modifier = Modifier.weight(1f)) { Text("相册选择") }
+            }
             if (uiState.imageUri != null || (!uiState.removeImage && !uiState.initialProduct?.image_url.isNullOrBlank())) {
                 TextButton(onClick = onRemoveImage, enabled = !uiState.isSubmitting) { Text("移除图片") }
             }
@@ -322,7 +350,7 @@ private fun ImagePickerSection(
             .aspectRatio(1.8f)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(enabled = !uiState.isSubmitting) { onPickImage() },
+            .clickable(enabled = !uiState.isSubmitting && !uiState.isCapturing) { onPickImage() },
         contentAlignment = Alignment.Center
     ) {
         if (displayUri != null) {
