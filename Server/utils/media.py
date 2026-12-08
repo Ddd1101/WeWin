@@ -20,6 +20,7 @@ from django.http import JsonResponse
 logger = logging.getLogger(__name__)
 prepared_image = ContextVar('prepared_product_image', default=None)
 created_files = ContextVar('created_product_images', default=None)
+uploaded_media = ContextVar('uploaded_media_metadata', default=None)
 
 
 class StorageUnavailable(OSError):
@@ -27,7 +28,7 @@ class StorageUnavailable(OSError):
 
 
 def check_media():
-    if getattr(settings, 'MEDIA_ORIGIN_URL', ''):
+    if getattr(settings, 'MEDIA_STORAGE_MODE', 'local') == 'remote' and getattr(settings, 'MEDIA_ORIGIN_URL', ''):
         from .remote_media import remote_request
         if remote_request('GET', '/health').status_code != 200:
             raise StorageUnavailable('N1 图片服务不可用')
@@ -67,19 +68,23 @@ class ProductImageStorage(FileSystemStorage):
         check_media()
         suffix = validate_image(content)
         name = str(Path(name).parent / (uuid.uuid4().hex + suffix))
-        try:
-            saved = super()._save(name, content)
-        except OSError as exc:
-            logger.exception('Image write failed')
-            raise StorageUnavailable('媒体写入失败，请稍后重试') from exc
+        from .local_media import publish
+        queue_cleanup(name, 'orphan', delay=86400)
+        checksum, size = publish(name, content)
         pending = created_files.get()
         if pending is not None:
-            pending.append(saved)
-        return saved
+            pending.append(name)
+        metadata = uploaded_media.get()
+        if metadata is not None:
+            metadata[name] = (checksum, size)
+        else:
+            from .media_replication import register_object
+            register_object(name, checksum, size)
+        return name
 
     def delete(self, name):
-        check_media()
-        return super().delete(name)
+        from .media_replication import retire_object
+        return retire_object(name)
 
 
 def queue_cleanup(name, reason, delay=0):
@@ -103,11 +108,9 @@ def image_value(content):
 
 def delete_image_after_commit(name):
     if name:
-        if getattr(settings, 'MEDIA_ORIGIN_URL', ''):
-            # Durable before commit; cleanup rechecks references after commit.
-            queue_cleanup(name, 'obsolete', delay=60)
-        else:
-            check_media()
+        # Persist before commit so a process exit cannot lose cleanup work.
+        queue_cleanup(name, 'obsolete', delay=60)
+        if getattr(settings, 'MEDIA_STORAGE_MODE', 'local') == 'local':
             transaction.on_commit(lambda: cleanup_image(name))
 
 
@@ -124,10 +127,11 @@ def product_mutation(view):
     def wrapped(request, *args, **kwargs):
         files = []
         token = created_files.set(files)
+        metadata_token = uploaded_media.set({})
         cleanup_confirmed = False
         image_token = None
         try:
-            if getattr(settings, 'MEDIA_ORIGIN_URL', ''):
+            if request is not None:
                 from account.models import UserType
                 from store.models import Product
                 data = None
@@ -170,6 +174,10 @@ def product_mutation(view):
                     saved = default_storage.save(key, upload)
                     image_token = prepared_image.set((upload, saved))
             with transaction.atomic():
+                if getattr(settings, 'MEDIA_STORAGE_MODE', 'local') == 'local':
+                    from .media_replication import register_object
+                    for name, (checksum, size) in uploaded_media.get().items():
+                        register_object(name, checksum, size)
                 if 'product_id' in kwargs:
                     from store.models import Product
                     # SQLite uses BEGIN IMMEDIATE; MariaDB uses a row lock.
@@ -179,19 +187,18 @@ def product_mutation(view):
                     transaction.set_rollback(True)
             cleanup_confirmed = response.status_code >= 400
             return response
-        except StorageUnavailable:
+        except StorageUnavailable as exc:
             cleanup_confirmed = True
-            return JsonResponse({'error': '媒体存储暂不可用，请稍后重试'}, status=503)
+            return JsonResponse({'error': str(exc) or '媒体存储暂不可用，请稍后重试'}, status=503)
         except ValidationError as exc:
             cleanup_confirmed = True
             return JsonResponse({'error': '; '.join(exc.messages)}, status=400)
         except OSError:
-            if getattr(settings, 'MEDIA_ORIGIN_URL', ''):
-                cleanup_confirmed = True
-                return JsonResponse({'error': '图片暂存或存储不可用，请稍后重试'}, status=503)
-            raise
+            cleanup_confirmed = True
+            return JsonResponse({'error': '图片暂存或本地存储不可用，请稍后重试'}, status=503)
         finally:
             created_files.reset(token)
+            uploaded_media.reset(metadata_token)
             if image_token is not None:
                 prepared_image.reset(image_token)
             if cleanup_confirmed:

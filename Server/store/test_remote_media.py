@@ -9,7 +9,7 @@ from store.test_deployment import png
 from store.models import Product
 
 
-@override_settings(MEDIA_ORIGIN_URL='http://127.0.0.1:10080', MEDIA_ORIGIN_READ_TOKEN='r'*40,
+@override_settings(MEDIA_STORAGE_MODE='remote', MEDIA_ORIGIN_URL='http://127.0.0.1:10080', MEDIA_ORIGIN_READ_TOKEN='r'*40,
                    MEDIA_ORIGIN_WRITE_TOKEN='w'*40,
                    STORAGES={'default': {'BACKEND': 'utils.remote_media.N1ImageStorage'},
                              'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'}})

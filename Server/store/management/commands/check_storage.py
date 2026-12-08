@@ -19,7 +19,7 @@ class Command(BaseCommand):
         try:
             with write_lock():
                 check_media()
-                if settings.MEDIA_ORIGIN_URL:
+                if settings.MEDIA_STORAGE_MODE == 'remote' and settings.MEDIA_ORIGIN_URL:
                     ok = True
                     self.stdout.write('N1 read/write/rename/delete probe passed')
                     return

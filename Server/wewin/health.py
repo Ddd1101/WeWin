@@ -60,3 +60,14 @@ def media(request):
     except Exception:
         return JsonResponse({'ok': False}, status=503)
     return JsonResponse({'ok': True})
+
+
+@require_GET
+def replication(request):
+    try:
+        status = json.loads(Path(settings.MEDIA_REPLICATION_STATUS_FILE).read_text())
+        if not 0 <= time.time() - status['checked_at'] < 300:
+            raise ValueError('Replication heartbeat expired')
+        return JsonResponse(status, status=200 if status['ok'] else 503)
+    except (OSError, ValueError, KeyError):
+        return JsonResponse({'ok': False, 'mode': 'unknown'}, status=503)

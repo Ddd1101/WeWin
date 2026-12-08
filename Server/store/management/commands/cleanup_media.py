@@ -14,6 +14,9 @@ class Command(BaseCommand):
     help = 'Move unreferenced N1 images to its recovery area; invalidate cached copies.'
 
     def handle(self, *args, **options):
+        if settings.MEDIA_STORAGE_MODE == 'local':
+            self.cleanup_local()
+            return
         if not settings.MEDIA_ORIGIN_URL:
             return
         root = Path(settings.MEDIA_CLEANUP_DIR)
@@ -41,3 +44,22 @@ class Command(BaseCommand):
                     path.unlink()
             except Exception:
                 self.stderr.write('Deferred cleanup will retry: ' + name)
+
+    def cleanup_local(self):
+        from utils.media_replication import retire_object
+        from utils.local_media import prune_trash
+        root = Path(settings.MEDIA_CLEANUP_DIR)
+        for path in sorted(root.glob('*.json'))[:100]:
+            try:
+                record = json.loads(path.read_text())
+                if record['due'] > time.time():
+                    continue
+                with write_lock():
+                    if Product.objects.filter(image=record['name']).exists():
+                        path.unlink()
+                        continue
+                    retire_object(record['name'])
+                    path.unlink()
+            except Exception:
+                self.stderr.write('Local cleanup deferred; will retry')
+        prune_trash()

@@ -195,13 +195,21 @@ PRODUCT_IMAGE_MAX_BYTES = 100 * 1024 * 1024
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# N1 media origin uses a private SSH tunnel, separate from public MEDIA_URL.
+# Local originals are authoritative; registered nodes are asynchronous replicas.
+MEDIA_STORAGE_MODE = os.getenv('MEDIA_STORAGE_MODE', 'local')
+if MEDIA_STORAGE_MODE not in ('local', 'remote'):
+    raise ImproperlyConfigured('MEDIA_STORAGE_MODE must be local or remote')
+MEDIA_MIN_FREE_BYTES = int(os.getenv('MEDIA_MIN_FREE_BYTES', '0' if DEBUG else str(5 * 1024**3)))
+MEDIA_NODES_FILE = os.getenv('MEDIA_NODES_FILE', '')
+MEDIA_REPLICATION_STATUS_FILE = os.getenv('MEDIA_REPLICATION_STATUS_FILE', '')
+FILE_UPLOAD_TEMP_DIR = os.getenv('FILE_UPLOAD_TEMP_DIR') or (None if DEBUG else '/var/lib/wewin-upload/django')
+# Legacy origin is retained only for controlled migration and compatibility.
 MEDIA_ORIGIN_URL = os.getenv('MEDIA_ORIGIN_URL', '').rstrip('/')
 MEDIA_ORIGIN_READ_TOKEN = os.getenv('MEDIA_ORIGIN_READ_TOKEN', '')
 MEDIA_ORIGIN_WRITE_TOKEN = os.getenv('MEDIA_ORIGIN_WRITE_TOKEN', '')
 MEDIA_CLEANUP_DIR = os.getenv('MEDIA_CLEANUP_DIR', str(BASE_DIR / 'media-cleanup'))
 MEDIA_CACHE_ROOT = os.getenv('MEDIA_CACHE_ROOT', '')
-if MEDIA_ORIGIN_URL:
+if MEDIA_STORAGE_MODE == 'remote' and MEDIA_ORIGIN_URL:
     if not MEDIA_ORIGIN_URL.startswith('http://127.0.0.1:') or min(len(MEDIA_ORIGIN_READ_TOKEN), len(MEDIA_ORIGIN_WRITE_TOKEN)) < 32:
         raise ImproperlyConfigured('N1 origin requires a loopback URL and separate credentials')
     STORAGES['default']['BACKEND'] = 'utils.remote_media.N1ImageStorage'

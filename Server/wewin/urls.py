@@ -23,6 +23,7 @@ from . import health
 urlpatterns = [
     path('health/core/', health.core),
     path('health/media/', health.media),
+    path('health/replication/', health.replication),
     path('health/live/', health.live),
     path('health/ready/', health.ready),
     path('health/backup/', health.backup),
