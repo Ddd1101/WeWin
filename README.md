@@ -414,6 +414,7 @@ P0110 / Android17已验证登录、搜索分页、四类商品、SKU保留、图
 - [deploy/LOCAL-FIRST.md](deploy/LOCAL-FIRST.md)：本地优先、数据节点副本、独立备份与恢复
 - [deploy/N1-MEDIA.md](deploy/N1-MEDIA.md)：旧N1源站方案及历史对照
 - [docs/n1-media-validation-2026-11-26.md](docs/n1-media-validation-2026-11-26.md)：N1图片部署验收记录
+- [docs/android-camera-validation-2026-12-08.md](docs/android-camera-validation-2026-12-08.md)：Android1.2.0拍照上传验收
 - [docs/local-first-validation-2026-12-08.md](docs/local-first-validation-2026-12-08.md)：本地存储、节点复制及独立备份验收
 - [docs/android-device-validation-2026-11-26.md](docs/android-device-validation-2026-11-26.md)：Android真机验证与修复记录
 - [document/](document/)：数据库设计、1688 API、业务模块等原始文档

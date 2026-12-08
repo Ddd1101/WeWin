@@ -35,7 +35,7 @@
 ### Android（Android/）
 - **实现**：Kotlin + Jetpack Compose（Material3），Retrofit/OkHttp、kotlinx-serialization
 - **状态与认证**：ViewModel/StateFlow、DataStore Token 与用户信息持久化
-- **图片**：Coil + 系统 Photo Picker，上传使用 IO 线程有界临时文件
+- **图片**：Coil + 系统Photo Picker/TakePicture，私有FileProvider拍照原图，上传使用IO线程有界临时文件
 - **当前范围**：登录、四类商品与 SKU、童装尺码成本/售价、成品 BOM 和克价模拟、图片操作、个人信息与退出登录
 - **构建**：JDK17、Android SDK34、Gradle Wrapper8.5；生产默认 HTTPS，参数见 `Android/README.md`
 - **验收**：P0110 / Android17 已完成指定企业负责人账号真机验证；正式签名发布及其他版本/角色另行验证
@@ -307,7 +307,7 @@ python profit_counting.py [--start YYYY-MM-DD] [--end YYYY-MM-DD] [--shops 店�
 - API地址优先顺序为 `-PAPI_BASE_URL`、`WEWIN_API_BASE_URL`、Android根目录 `local.properties`，默认 `https://47.250.165.79`。SDK路径使用实际 `ANDROID_HOME` 或根目录 `sdk.dir`。
 - 搜索应查询后端企业可见范围，先筛选再分页；切换筛选取消旧请求，过期响应不得覆盖新结果。返回页面时刷新，分页失败提供重试。
 - 编辑已有商品固定货号与类型；修改默认SKU时保留其他SKU的ID和数据。童装按尺码行保存，成品组成使用明确的材料/SKU和正整数数量。
-- 图片选择使用Photo Picker；不得在UI线程读取全部大文件，临时文件需限制大小并在完成/失败后清理。图片读取失败应提示，不可静默当作无图提交。
+- 图片选择保留Photo Picker，拍照使用TakePicture与非导出FileProvider，仅共享私有product-camera目录。取消保持原图、待拍照URI可恢复、自有临时照片及时清理；不得在UI线程读取全部大文件，临时文件需限制大小并在完成/失败后清理。图片读取失败应提示，不可静默当作无图提交。
 - 错误密码留在登录页并展示反馈；业务401清除本地会话。Debug网络日志仅BASIC、Release关闭，禁止记录密码、Token或登录正文。
 - 真机写入验证只操作专门创建的验证商品；先核对账号企业和权限，测试结束清理商品/SKU/图片引用并恢复网络设置。
 - 变更按范围执行 `assembleDebug`、`lintDebug` 及真机复验。Lint Warning与Error分开报告；单设备、指定账号验收不能代替所有Android版本/角色或正式发布。
