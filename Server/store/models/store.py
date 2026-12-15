@@ -107,3 +107,41 @@ class PlatformApiConfig(models.Model):
 
     def __str__(self):
         return f'{self.store.name} API配置'
+
+
+class StoreProductLink(models.Model):
+    store = models.ForeignKey(
+        Store,
+        on_delete=models.CASCADE,
+        related_name='product_links',
+        verbose_name='关联店铺'
+    )
+    product_id = models.CharField(max_length=64, verbose_name='1688商品ID')
+    product_url = models.CharField(max_length=1000, blank=True, null=True, verbose_name='商品链接')
+    subject = models.CharField(max_length=500, blank=True, null=True, verbose_name='商品标题')
+    status = models.CharField(max_length=50, blank=True, null=True, verbose_name='商品状态')
+    main_image = models.CharField(max_length=1000, blank=True, null=True, verbose_name='主图')
+    images = models.JSONField(default=list, blank=True, verbose_name='商品图片')
+    sku_count = models.IntegerField(default=0, verbose_name='SKU数量')
+    price_info = models.JSONField(default=dict, blank=True, verbose_name='价格与起订信息')
+    raw_data = models.JSONField(default=dict, blank=True, verbose_name='平台原始数据')
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='created_product_links',
+        verbose_name='创建人'
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='创建时间')
+    updated_at = models.DateTimeField(auto_now=True, verbose_name='更新时间')
+
+    class Meta:
+        db_table = 'store_product_link'
+        verbose_name = '1688商品链接'
+        verbose_name_plural = '1688商品链接'
+        ordering = ['-created_at']
+        unique_together = (('store', 'product_id'),)
+
+    def __str__(self):
+        return f'{self.subject or self.product_id}'

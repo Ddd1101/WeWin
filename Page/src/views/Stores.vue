@@ -68,13 +68,22 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" fixed="right" width="300">
+        <el-table-column label="操作" fixed="right" width="380">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="openEditDialog(row)">
               编辑
             </el-button>
             <el-button link type="success" size="small" @click="openApiConfigDialog(row)">
               API配置
+            </el-button>
+            <el-button
+              v-if="row.platform === '1688'"
+              link
+              type="warning"
+              size="small"
+              @click="openProductDrawer(row)"
+            >
+              1688商品
             </el-button>
             <el-button link type="danger" size="small" @click="handleDelete(row)">
               删除
@@ -176,6 +185,18 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <el-drawer
+      v-model="productDrawerVisible"
+      :title="`1688 商品链接 - ${currentStore.name || ''}`"
+      size="75%"
+      destroy-on-close
+    >
+      <AliProductPanel
+        v-if="productDrawerVisible && currentStore.id"
+        :store-id="currentStore.id"
+      />
+    </el-drawer>
   </div>
 </template>
 
@@ -187,6 +208,7 @@ import {
   getPlatforms, getCategories, getStores, createStore, updateStore, deleteStore, getUsers,
   getStoreApiConfig, createOrUpdateStoreApiConfig 
 } from '../api'
+import AliProductPanel from './stores/AliProductPanel.vue'
 
 const stores = ref([])
 const platforms = ref([])
@@ -202,6 +224,7 @@ const apiConfigDialogVisible = ref(false)
 const apiConfigSubmitLoading = ref(false)
 const apiConfigFormRef = ref(null)
 const currentStore = ref({})
+const productDrawerVisible = ref(false)
 
 const form = ref({
   name: '',
@@ -376,6 +399,11 @@ const openApiConfigDialog = async (row) => {
   currentStore.value = row
   apiConfigDialogVisible.value = true
   await fetchApiConfig(row.id)
+}
+
+const openProductDrawer = (row) => {
+  currentStore.value = row
+  productDrawerVisible.value = true
 }
 
 const fetchApiConfig = async (storeId) => {

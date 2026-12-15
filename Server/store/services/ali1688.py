@@ -1,4 +1,5 @@
 import hmac
+import re
 import requests
 from typing import Dict, Any, List, Optional
 from datetime import datetime
@@ -22,6 +23,7 @@ class Ali1688DataPullService(BaseDataPullService):
 
     BASE_URL = "https://gw.open.1688.com/openapi/"
     REQUEST_TYPE_TRADE = "param2/1/com.alibaba.trade/"
+    REQUEST_TYPE_PRODUCT = "param2/1/com.alibaba.product/"
 
     def __init__(self, store):
         super().__init__(store)
@@ -161,6 +163,124 @@ class Ali1688DataPullService(BaseDataPullService):
             return None
         except Exception as e:
             raise Exception(f"获取订单详情失败: {str(e)}")
+
+    @staticmethod
+    def parse_product_id(raw_url: str) -> str:
+        """
+        从1688商品链接（或纯商品ID）中解析商品ID
+
+        Args:
+            raw_url: 商品链接或商品ID
+
+        Returns:
+            商品ID字符串
+        """
+        if not raw_url or not raw_url.strip():
+            raise ValueError("商品链接不能为空")
+
+        text = raw_url.strip()
+        if text.isdigit():
+            return text
+
+        for pattern in (
+            r"/offer/(\d+)\.html",
+            r"[?&](?:offerId|productId)=(\d+)",
+            r"/(\d+)\.html",
+        ):
+            match = re.search(pattern, text)
+            if match:
+                return match.group(1)
+
+        raise ValueError("无法从链接中解析1688商品ID")
+
+    def _get_product_data(self, product_id: str) -> Dict[str, Any]:
+        """
+        调用1688获取商品API
+
+        Args:
+            product_id: 商品ID
+
+        Returns:
+            API返回结果
+        """
+        if not self.app_key or not self.app_secret or not self.access_token:
+            raise ValueError("API配置不完整")
+
+        data = {
+            "productID": str(product_id),
+            "webSite": "1688",
+            "access_token": self.access_token,
+        }
+
+        url_path = (
+            self.REQUEST_TYPE_PRODUCT + "alibaba.product.get/" + self.app_key
+        )
+        data["_aop_signature"] = self._calculate_signature(url_path, data)
+
+        url = self.BASE_URL + url_path
+
+        request_info = {"url": url, "method": "POST", "params": data.copy()}
+
+        try:
+            response = requests.post(url, data=data)
+            response.raise_for_status()
+            result = response.json()
+            request_info["response"] = result
+            request_info["status_code"] = response.status_code
+            self.request_logs.append(request_info)
+            return result
+        except Exception as e:
+            request_info["error"] = str(e)
+            self.request_logs.append(request_info)
+            raise Exception(f"获取1688商品失败: {str(e)}")
+
+    def fetch_product(self, product_id: str) -> Dict[str, Any]:
+        """
+        拉取并整理单个1688商品信息
+
+        Args:
+            product_id: 商品ID
+
+        Returns:
+            可直接入库的商品信息
+        """
+        result = self._get_product_data(product_id)
+        info = result.get("productInfo") or {}
+        if not info:
+            raise Exception(result.get("errorMessage") or "1688未返回商品信息")
+
+        images = [
+            self._to_image_url(path)
+            for path in ((info.get("image") or {}).get("images") or [])
+            if path
+        ]
+        sale_info = info.get("saleInfo") or {}
+
+        return {
+            "product_id": str(info.get("productID") or product_id),
+            "subject": info.get("subject") or "",
+            "status": info.get("status") or "",
+            "images": images,
+            "main_image": images[0] if images else None,
+            "sku_count": len(info.get("skuInfos") or []),
+            "price_info": {
+                "price_ranges": sale_info.get("priceRanges") or [],
+                "unit": sale_info.get("unit"),
+                "min_order_quantity": sale_info.get("minOrderQuantity"),
+                "amount_on_sale": sale_info.get("amountOnSale"),
+                "support_online_trade": sale_info.get("supportOnlineTrade"),
+            },
+            "raw_data": info,
+        }
+
+    @staticmethod
+    def _to_image_url(path: str) -> str:
+        """
+        补全1688商品图片地址
+        """
+        if path.startswith("http"):
+            return path
+        return "https://cbu01.alicdn.com/" + path.lstrip("/")
 
     def pull_orders(
         self,

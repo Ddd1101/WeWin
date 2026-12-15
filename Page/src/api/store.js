@@ -57,6 +57,27 @@ export const getOrderDetail = (storeId, platformOrderId) => {
   return storeApi.get(`/${storeId}/orders/${platformOrderId}/detail/`);
 };
 
+// 1688 商品链接
+export const getStoreProductLinks = (storeId) => {
+  return storeApi.get(`/${storeId}/product-links/`);
+};
+
+export const createStoreProductLink = (storeId, data) => {
+  return storeApi.post(`/${storeId}/product-links/create/`, data, {
+    timeout: 60000,
+  });
+};
+
+export const refreshStoreProductLink = (storeId, linkId) => {
+  return storeApi.post(`/${storeId}/product-links/${linkId}/refresh/`, {}, {
+    timeout: 60000,
+  });
+};
+
+export const deleteStoreProductLink = (storeId, linkId) => {
+  return storeApi.delete(`/${storeId}/product-links/${linkId}/delete/`);
+};
+
 // 商品相关
 export const getProductTypes = () => {
   return storeApi.get("/products/types/");

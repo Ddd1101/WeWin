@@ -14,6 +14,12 @@ urlpatterns = [
     path('<int:store_id>/orders/', views.get_orders, name='get-orders'),
     path('<int:store_id>/orders/<str:platform_order_id>/detail/', views.get_order_detail, name='get-order-detail'),
     path('<int:store_id>/pull-tasks/', views.get_pull_tasks, name='get-pull-tasks'),
+
+    # 1688 商品链接
+    path('<int:store_id>/product-links/', views.get_store_product_links, name='get-store-product-links'),
+    path('<int:store_id>/product-links/create/', views.create_store_product_link, name='create-store-product-link'),
+    path('<int:store_id>/product-links/<int:link_id>/refresh/', views.refresh_store_product_link, name='refresh-store-product-link'),
+    path('<int:store_id>/product-links/<int:link_id>/delete/', views.delete_store_product_link, name='delete-store-product-link'),
     
     # 商品相关路由
     path('products/types/', views.get_product_types, name='get-product-types'),
