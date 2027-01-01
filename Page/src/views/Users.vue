@@ -131,7 +131,7 @@
       </el-table-column>
 
       <!-- 表格列 -->
-      <el-table-column type="selection" width="55" />
+      <el-table-column type="selection" width="55" :selectable="canToggleStatus" />
       <el-table-column prop="id" label="ID" width="80" fixed="left" />
       <el-table-column prop="username" label="用户名" width="150" />
       <el-table-column prop="real_name" label="姓名" width="120">
@@ -166,12 +166,7 @@
             @change="(value) => toggleUserStatus({ ...row, is_active: value })"
             size="small"
             style="width: 100%"
-            :disabled="
-              row.user_type === 'super_admin' ||
-              (row.company_is_active !== undefined &&
-                row.company_is_active !== null &&
-                !row.company_is_active)
-            "
+            :disabled="!canToggleStatus(row)"
           >
             <el-option label="激活" :value="true" />
             <el-option label="禁用" :value="false" />
@@ -250,13 +245,19 @@ const filterForm = ref({
   status: "",
 });
 
+// 获取用户类型权限等级（注意 super_admin 的等级是 0，不能用 || 兜底）
+const getRank = (userType) => USER_TYPE_RANK[userType] ?? 999;
+
 // 判断某个用户类型选项是否禁用
 const isOptionDisabled = (row, optionValue) => {
   if (!currentUser.value) return true;
 
-  const currentRank = USER_TYPE_RANK[currentUser.value.user_type] || 999;
-  const targetRank = USER_TYPE_RANK[row.user_type] || 999;
-  const newRank = USER_TYPE_RANK[optionValue] || 999;
+  const currentRank = getRank(currentUser.value.user_type);
+  const targetRank = getRank(row.user_type);
+  const newRank = getRank(optionValue);
+
+  // 企业用户普通账户、临时账户无权限变更任何用户的类型（与后端一致）
+  if (currentRank >= 4) return true;
 
   // 如果是自己，禁用
   if (currentUser.value.id === row.id) return true;
@@ -283,8 +284,11 @@ const isOptionDisabled = (row, optionValue) => {
 const canEditUserType = (row) => {
   if (!currentUser.value) return false;
 
-  const currentRank = USER_TYPE_RANK[currentUser.value.user_type] || 999;
-  const targetRank = USER_TYPE_RANK[row.user_type] || 999;
+  const currentRank = getRank(currentUser.value.user_type);
+  const targetRank = getRank(row.user_type);
+
+  // 企业用户普通账户、临时账户无权限变更任何用户的类型（与后端一致）
+  if (currentRank >= 4) return false;
 
   // 不能编辑自己
   if (currentUser.value.id === row.id) return false;
@@ -489,6 +493,38 @@ const toggleUserStatus = async (user) => {
     // 重新加载用户列表以确保数据一致性
     loadUsers();
   }
+};
+
+// 判断是否可以切换某用户的启用状态（与后端 update_user_status 权限保持一致）
+const canToggleStatus = (row) => {
+  if (!currentUser.value) return false;
+
+  // 企业已被禁用时不允许激活该用户
+  if (
+    row.company_is_active !== undefined &&
+    row.company_is_active !== null &&
+    !row.company_is_active
+  ) {
+    return false;
+  }
+
+  const type = currentUser.value.user_type;
+  if (type === "super_admin" || type === "site_admin") {
+    return row.user_type !== "super_admin";
+  }
+  if (type === "enterprise_leader") {
+    return (
+      row.company_id === currentUser.value.company_id &&
+      row.user_type !== "super_admin"
+    );
+  }
+  if (type === "enterprise_admin") {
+    return (
+      row.company_id === currentUser.value.company_id &&
+      row.user_type === "enterprise_user"
+    );
+  }
+  return false;
 };
 
 // 判断是否可以重置某用户的密码
