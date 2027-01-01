@@ -45,6 +45,7 @@
           :loading="loading"
           :selected-ids="selectedIds"
           :hide-product-type="activeTab === 'finished'"
+          :mask-money="moneyMasked"
           @select="handleSelect"
           @select-all="handleSelectAll"
           @edit="handleEditProduct"
@@ -72,6 +73,7 @@
       :product-type="addProductType"
       :edit-data="editData"
       :is-mobile="isMobile"
+      :mask-money="moneyMasked"
       @saved="fetchProducts"
     />
   </div>
@@ -84,13 +86,21 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Grid, CircleCheck, Box, ShoppingBag, Coin, Download } from '@element-plus/icons-vue'
 import { getProducts, deleteProduct, getProductDetail } from '@/api'
 import { exportFinishedProducts } from '@/utils/exportProducts'
+import { useUserStore } from '@/store/user'
 import ProductFormDialog from './ProductFormDialog.vue'
 
 const props = defineProps({
   pageTitle: { type: String, default: '商品管理' },
   tabs: { type: Array, required: true },
   defaultTab: { type: String, default: '' },
+  maskMoney: { type: Boolean, default: false },
 })
+
+const userStore = useUserStore()
+// 企业用户普通账户在饰品商品模块中，所有钱相关参数显示为 *
+const moneyMasked = computed(
+  () => props.maskMoney && userStore.userInfo.user_type === 'enterprise_user'
+)
 
 // 产品表格组件
 const ProductTable = defineAsyncComponent(() => import('../components/ProductTable.vue'))
@@ -217,7 +227,7 @@ const handleExportProducts = async () => {
       ElMessage.warning('没有可导出的成品数据')
       return
     }
-    exportFinishedProducts(allProducts)
+    exportFinishedProducts(allProducts, { maskMoney: moneyMasked.value })
     ElMessage.success(`成功导出 ${allProducts.length} 个成品明细`)
   } catch (error) {
     console.error('导出失败:', error)

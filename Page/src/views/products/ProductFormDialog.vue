@@ -62,7 +62,9 @@
         <!-- 配件和成品显示成本价格 -->
         <el-col v-if="form.product_type === 'finished'" :xs="24" :sm="12">
           <el-form-item label="成本价格" prop="cost_price">
+            <el-input v-if="maskMoney" model-value="***" disabled />
             <el-input-number 
+              v-else
               v-model="form.cost_price" 
               :min="0" 
               :step="0.01" 
@@ -88,7 +90,8 @@
         <!-- 串珠/配件售价归入SKU，成品保留售价 -->
         <el-col v-if="form.product_type === 'finished'" :xs="24" :sm="12">
           <el-form-item label="售卖价格" prop="selling_price">
-            <el-input-number v-model="form.selling_price" :min="0" :step="0.01" :precision="2" style="width: 100%" />
+            <el-input v-if="maskMoney" model-value="***" disabled />
+            <el-input-number v-else v-model="form.selling_price" :min="0" :step="0.01" :precision="2" style="width: 100%" />
           </el-form-item>
         </el-col>
       </el-row>
@@ -96,7 +99,8 @@
       <el-row v-if="false && form.product_type === 'bead'" :gutter="20">
         <el-col :span="24">
           <el-form-item label="售卖价格" prop="selling_price">
-            <el-input-number v-model="form.selling_price" :min="0" :step="0.01" :precision="2" style="width: 100%" />
+            <el-input v-if="maskMoney" model-value="***" disabled />
+            <el-input-number v-else v-model="form.selling_price" :min="0" :step="0.01" :precision="2" style="width: 100%" />
           </el-form-item>
         </el-col>
       </el-row>
@@ -106,12 +110,14 @@
         <el-row :gutter="20">
           <el-col :xs="24" :sm="12">
             <el-form-item label="工费">
-              <el-input-number v-model="form.labor_cost" :min="0" :step="0.01" :precision="2" style="width: 100%" />
+              <el-input v-if="maskMoney" model-value="***" disabled />
+              <el-input-number v-else v-model="form.labor_cost" :min="0" :step="0.01" :precision="2" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :xs="24" :sm="12">
             <el-form-item label="弹性成本">
-              <el-input-number v-model="form.elastic_cost" :min="0" :step="0.01" :precision="2" style="width: 100%" />
+              <el-input v-if="maskMoney" model-value="***" disabled />
+              <el-input-number v-else v-model="form.elastic_cost" :min="0" :step="0.01" :precision="2" style="width: 100%" />
             </el-form-item>
           </el-col>
         </el-row>
@@ -361,11 +367,14 @@
 
             <div v-if="form.product_type === 'bead'" class="sku-field">
               <label>采购成本(元/克)</label>
-              <el-input-number v-model="sku.purchase_cost" :min="0" :precision="2" controls-position="right" style="width:100%" />
+              <el-input v-if="maskMoney" model-value="***" disabled />
+              <el-input-number v-else v-model="sku.purchase_cost" :min="0" :precision="2" controls-position="right" style="width:100%" />
             </div>
             <div class="sku-field">
               <label>{{ form.product_type === 'bead' ? '单颗成本(自动)' : '单件成本' }}</label>
+              <el-input v-if="maskMoney" model-value="***" disabled />
               <el-input-number
+                v-else
                 v-model="sku.cost_price"
                 :min="0"
                 :precision="2"
@@ -380,7 +389,8 @@
             </div>
             <div class="sku-field">
               <label>售卖价格</label>
-              <el-input-number v-model="sku.selling_price" :min="0" :precision="2" controls-position="right" style="width:100%" />
+              <el-input v-if="maskMoney" model-value="***" disabled />
+              <el-input-number v-else v-model="sku.selling_price" :min="0" :precision="2" controls-position="right" style="width:100%" />
             </div>
 
             <div class="sku-field">
@@ -409,7 +419,7 @@
       </template>
 
       <!-- 成品组成 -->
-      <FinishedComposition v-if="form.product_type === 'finished'" :form="form" :is-mobile="isMobile" />
+      <FinishedComposition v-if="form.product_type === 'finished'" :form="form" :is-mobile="isMobile" :mask-money="maskMoney" />
     </el-form>
     <template #footer>
       <div class="dialog-footer">
@@ -443,6 +453,11 @@ const props = defineProps({
     default: null
   },
   isMobile: {
+    type: Boolean,
+    default: false
+  },
+  // 是否将金额相关参数隐藏为 *
+  maskMoney: {
     type: Boolean,
     default: false
   }

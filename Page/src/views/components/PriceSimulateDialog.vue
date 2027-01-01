@@ -4,7 +4,7 @@
       <div class="simulate-info" :class="{ 'simulate-info-mobile': isMobile }">
         <span>货号: {{ row.code }}</span>
         <span>商品名称: {{ row.name }}</span>
-        <span>售价: ¥{{ row.selling_price.toFixed(2) }}</span>
+        <span>售价: {{ mask('¥' + row.selling_price.toFixed(2)) }}</span>
       </div>
 
       <!-- 桌面端：表格布局 -->
@@ -31,14 +31,15 @@
               <td class="simulate-text">{{ bead.sku?.name || bead.sku?.sku_name || bead.bead_name }}</td>
               <td>{{ bead.quantity }}</td>
               <td>{{ bead.bead_weight ? bead.bead_weight.toFixed(2) + 'g' : '-' }}</td>
-              <td>¥{{ formatPrice(bead.bead_purchase_cost, 2) }}</td>
+              <td>{{ mask('¥' + formatPrice(bead.bead_purchase_cost, 2)) }}</td>
               <td>
-                <el-input-number v-model="bead.newPurchaseCost" :min="0" :step="0.01" :precision="2" :controls="false" size="small" class="simulate-input" />
+                <span v-if="maskMoney">***</span>
+                <el-input-number v-else v-model="bead.newPurchaseCost" :min="0" :step="0.01" :precision="2" :controls="false" size="small" class="simulate-input" />
               </td>
-              <td>¥{{ bead.bead_cost_price.toFixed(2) }}</td>
-              <td>¥{{ (bead.newPurchaseCost * (bead.bead_weight || 0)).toFixed(2) }}</td>
-              <td>¥{{ (bead.bead_cost_price * bead.quantity).toFixed(2) }}</td>
-              <td>¥{{ (bead.newPurchaseCost * (bead.bead_weight || 0) * bead.quantity).toFixed(2) }}</td>
+              <td>{{ mask('¥' + bead.bead_cost_price.toFixed(2)) }}</td>
+              <td>{{ mask('¥' + (bead.newPurchaseCost * (bead.bead_weight || 0)).toFixed(2)) }}</td>
+              <td>{{ mask('¥' + (bead.bead_cost_price * bead.quantity).toFixed(2)) }}</td>
+              <td>{{ mask('¥' + (bead.newPurchaseCost * (bead.bead_weight || 0) * bead.quantity).toFixed(2)) }}</td>
             </tr>
           </tbody>
         </table>
@@ -60,12 +61,13 @@
             <tr v-for="(acc, index) in simulateAccessories" :key="'a'+index">
               <td class="simulate-text">{{ acc.sku?.name || acc.sku?.sku_name || acc.accessory_name }}</td>
               <td>{{ acc.quantity }}</td>
-              <td>¥{{ acc.accessory_cost_price.toFixed(2) }}</td>
+              <td>{{ mask('¥' + acc.accessory_cost_price.toFixed(2)) }}</td>
               <td>
-                <el-input-number v-model="acc.newCostPrice" :min="0" :step="0.01" :precision="2" :controls="false" size="small" class="simulate-input" />
+                <span v-if="maskMoney">***</span>
+                <el-input-number v-else v-model="acc.newCostPrice" :min="0" :step="0.01" :precision="2" :controls="false" size="small" class="simulate-input" />
               </td>
-              <td>¥{{ (acc.accessory_cost_price * acc.quantity).toFixed(2) }}</td>
-              <td>¥{{ (acc.newCostPrice * acc.quantity).toFixed(2) }}</td>
+              <td>{{ mask('¥' + (acc.accessory_cost_price * acc.quantity).toFixed(2)) }}</td>
+              <td>{{ mask('¥' + (acc.newCostPrice * acc.quantity).toFixed(2)) }}</td>
             </tr>
           </tbody>
         </table>
@@ -88,27 +90,28 @@
               </div>
               <div class="simulate-mobile-row">
                 <span class="simulate-mobile-label">原克价</span>
-                <span>¥{{ formatPrice(bead.bead_purchase_cost, 2) }}</span>
+                <span>{{ mask('¥' + formatPrice(bead.bead_purchase_cost, 2)) }}</span>
               </div>
               <div class="simulate-mobile-row">
                 <span class="simulate-mobile-label">新克价</span>
-                <el-input-number v-model="bead.newPurchaseCost" :min="0" :step="0.01" :precision="2" :controls="false" size="small" class="simulate-input-mobile" />
+                <span v-if="maskMoney">***</span>
+                <el-input-number v-else v-model="bead.newPurchaseCost" :min="0" :step="0.01" :precision="2" :controls="false" size="small" class="simulate-input-mobile" />
               </div>
               <div class="simulate-mobile-row">
                 <span class="simulate-mobile-label">原单价</span>
-                <span>¥{{ bead.bead_cost_price.toFixed(2) }}</span>
+                <span>{{ mask('¥' + bead.bead_cost_price.toFixed(2)) }}</span>
               </div>
               <div class="simulate-mobile-row">
                 <span class="simulate-mobile-label">新单价</span>
-                <span>¥{{ (bead.newPurchaseCost * (bead.bead_weight || 0)).toFixed(2) }}</span>
+                <span>{{ mask('¥' + (bead.newPurchaseCost * (bead.bead_weight || 0)).toFixed(2)) }}</span>
               </div>
               <div class="simulate-mobile-row">
                 <span class="simulate-mobile-label">原小计</span>
-                <span>¥{{ (bead.bead_cost_price * bead.quantity).toFixed(2) }}</span>
+                <span>{{ mask('¥' + (bead.bead_cost_price * bead.quantity).toFixed(2)) }}</span>
               </div>
               <div class="simulate-mobile-row">
                 <span class="simulate-mobile-label">新小计</span>
-                <span :style="{ color: (bead.newPurchaseCost * (bead.bead_weight || 0) * bead.quantity) > (bead.bead_cost_price * bead.quantity) ? '#ef4444' : '#10b981' }">¥{{ (bead.newPurchaseCost * (bead.bead_weight || 0) * bead.quantity).toFixed(2) }}</span>
+                <span :style="{ color: (bead.newPurchaseCost * (bead.bead_weight || 0) * bead.quantity) > (bead.bead_cost_price * bead.quantity) ? '#ef4444' : '#10b981' }">{{ mask('¥' + (bead.newPurchaseCost * (bead.bead_weight || 0) * bead.quantity).toFixed(2)) }}</span>
               </div>
             </div>
           </div>
@@ -124,19 +127,20 @@
               </div>
               <div class="simulate-mobile-row">
                 <span class="simulate-mobile-label">原单价</span>
-                <span>¥{{ acc.accessory_cost_price.toFixed(2) }}</span>
+                <span>{{ mask('¥' + acc.accessory_cost_price.toFixed(2)) }}</span>
               </div>
               <div class="simulate-mobile-row">
                 <span class="simulate-mobile-label">新单价</span>
-                <el-input-number v-model="acc.newCostPrice" :min="0" :step="0.01" :precision="2" :controls="false" size="small" class="simulate-input-mobile" />
+                <span v-if="maskMoney">***</span>
+                <el-input-number v-else v-model="acc.newCostPrice" :min="0" :step="0.01" :precision="2" :controls="false" size="small" class="simulate-input-mobile" />
               </div>
               <div class="simulate-mobile-row">
                 <span class="simulate-mobile-label">原小计</span>
-                <span>¥{{ (acc.accessory_cost_price * acc.quantity).toFixed(2) }}</span>
+                <span>{{ mask('¥' + (acc.accessory_cost_price * acc.quantity).toFixed(2)) }}</span>
               </div>
               <div class="simulate-mobile-row">
                 <span class="simulate-mobile-label">新小计</span>
-                <span :style="{ color: (acc.newCostPrice * acc.quantity) > (acc.accessory_cost_price * acc.quantity) ? '#ef4444' : '#10b981' }">¥{{ (acc.newCostPrice * acc.quantity).toFixed(2) }}</span>
+                <span :style="{ color: (acc.newCostPrice * acc.quantity) > (acc.accessory_cost_price * acc.quantity) ? '#ef4444' : '#10b981' }">{{ mask('¥' + (acc.newCostPrice * acc.quantity).toFixed(2)) }}</span>
               </div>
             </div>
           </div>
@@ -145,15 +149,15 @@
 
       <div class="simulate-summary" :class="{ 'simulate-summary-mobile': isMobile }">
         <div class="summary-row">
-          <span>原成本: <b>¥{{ simulateOriginalCost.toFixed(2) }}</b></span>
-          <span>新成本: <b :style="{ color: simulateNewCost > simulateOriginalCost ? '#ef4444' : '#10b981' }">¥{{ simulateNewCost.toFixed(2) }}</b></span>
-          <span>成本变动: <b :style="{ color: simulateNewCost > simulateOriginalCost ? '#ef4444' : '#10b981' }">{{ simulateNewCost > simulateOriginalCost ? '+' : '' }}¥{{ (simulateNewCost - simulateOriginalCost).toFixed(2) }}</b></span>
+          <span>原成本: <b>{{ mask('¥' + simulateOriginalCost.toFixed(2)) }}</b></span>
+          <span>新成本: <b :style="{ color: simulateNewCost > simulateOriginalCost ? '#ef4444' : '#10b981' }">{{ mask('¥' + simulateNewCost.toFixed(2)) }}</b></span>
+          <span>成本变动: <b :style="{ color: simulateNewCost > simulateOriginalCost ? '#ef4444' : '#10b981' }">{{ mask((simulateNewCost > simulateOriginalCost ? '+' : '') + '¥' + (simulateNewCost - simulateOriginalCost).toFixed(2)) }}</b></span>
         </div>
         <div class="summary-row">
-          <span>原利润: <b>¥{{ (row.selling_price - simulateOriginalCost).toFixed(2) }}</b></span>
-          <span>新利润: <b :style="{ color: (row.selling_price - simulateNewCost) >= 0 ? '#10b981' : '#ef4444' }">¥{{ (row.selling_price - simulateNewCost).toFixed(2) }}</b></span>
-          <span>原利润率: <b>{{ row.selling_price > 0 ? ((row.selling_price - simulateOriginalCost) / row.selling_price * 100).toFixed(1) : 0 }}%</b></span>
-          <span>新利润率: <b :style="{ color: simulateNewProfitRate >= 30 ? '#10b981' : simulateNewProfitRate >= 15 ? '#f59e0b' : '#ef4444' }">{{ simulateNewProfitRate }}%</b></span>
+          <span>原利润: <b>{{ mask('¥' + (row.selling_price - simulateOriginalCost).toFixed(2)) }}</b></span>
+          <span>新利润: <b :style="{ color: (row.selling_price - simulateNewCost) >= 0 ? '#10b981' : '#ef4444' }">{{ mask('¥' + (row.selling_price - simulateNewCost).toFixed(2)) }}</b></span>
+          <span>原利润率: <b>{{ mask((row.selling_price > 0 ? ((row.selling_price - simulateOriginalCost) / row.selling_price * 100).toFixed(1) : 0) + '%') }}</b></span>
+          <span>新利润率: <b :style="{ color: simulateNewProfitRate >= 30 ? '#10b981' : simulateNewProfitRate >= 15 ? '#f59e0b' : '#ef4444' }">{{ mask(simulateNewProfitRate + '%') }}</b></span>
         </div>
       </div>
     </div>
@@ -179,6 +183,10 @@ const props = defineProps({
     default: null
   },
   isMobile: {
+    type: Boolean,
+    default: false
+  },
+  maskMoney: {
     type: Boolean,
     default: false
   }
@@ -220,6 +228,9 @@ const formatPrice = (value, digits = 2) => {
   const num = Number(value) || 0
   return num.toFixed(digits)
 }
+
+// 隐藏金额参数：统一显示为 *
+const mask = (text) => (props.maskMoney ? '***' : text)
 
 const calculateBeadsQuantity = (beads) => {
   return beads.reduce((sum, bead) => sum + (Number(bead.quantity) || 0), 0)

@@ -26,10 +26,10 @@
         <section class="overview">
           <div class="overview-main">
             <div class="overview-label">当前成本</div>
-            <div class="overview-value">¥{{ formatPrice(stats.current) }}</div>
+            <div class="overview-value">{{ money(stats.current) }}</div>
             <div class="overview-delta" :class="deltaClass(stats.delta)">
               <template v-if="stats.delta !== null">
-                较上次 <b>{{ formatSigned(stats.delta) }}</b>
+                较上次 <b>{{ signed(stats.delta) }}</b>
               </template>
               <template v-else>首条快照</template>
             </div>
@@ -37,15 +37,15 @@
           <div class="stat-grid">
             <div class="stat-card">
               <span class="stat-label">历史最高</span>
-              <b class="stat-value up">¥{{ formatPrice(stats.highest) }}</b>
+              <b class="stat-value up">{{ money(stats.highest) }}</b>
             </div>
             <div class="stat-card">
               <span class="stat-label">历史最低</span>
-              <b class="stat-value down">¥{{ formatPrice(stats.lowest) }}</b>
+              <b class="stat-value down">{{ money(stats.lowest) }}</b>
             </div>
             <div class="stat-card">
               <span class="stat-label">平均成本</span>
-              <b class="stat-value">¥{{ formatPrice(stats.avg) }}</b>
+              <b class="stat-value">{{ money(stats.avg) }}</b>
             </div>
             <div class="stat-card">
               <span class="stat-label">快照数量</span>
@@ -55,7 +55,7 @@
         </section>
 
         <!-- 走势 -->
-        <section v-if="chart && history.length > 1" class="trend-card">
+        <section v-if="chart && history.length > 1 && !maskMoney" class="trend-card">
           <div class="section-head">
             <div>
               <div class="section-title">成本走势</div>
@@ -181,12 +181,12 @@
                 <span class="clock">{{ formatClock(item.created_at) }}</span>
               </div>
               <div class="card-cost-wrap">
-                <span class="card-cost">¥{{ formatPrice(item.cost_price) }}</span>
+                <span class="card-cost">{{ money(item.cost_price) }}</span>
                 <span
                   v-if="item._delta !== null"
                   class="delta-pill"
                   :class="deltaClass(item._delta)"
-                >{{ formatSigned(item._delta) }}</span>
+                >{{ signed(item._delta) }}</span>
                 <span v-if="item._isCurrent" class="current-tag">当前</span>
               </div>
             </div>
@@ -203,12 +203,12 @@
                 :key="c.key"
                 class="stack-seg"
                 :style="{ width: c.pct + '%', background: c.color }"
-                :title="`${c.label} ¥${formatPrice(c.value)}`"
+                :title="`${c.label} ${maskMoney ? '***' : '¥' + formatPrice(c.value)}`"
               ></span>
             </div>
             <div class="comp-legend">
               <span v-for="c in item._composition" :key="c.key" class="comp-item">
-                <i class="comp-dot" :style="{ background: c.color }"></i>{{ c.label }} ¥{{ formatPrice(c.value) }}
+                <i class="comp-dot" :style="{ background: c.color }"></i>{{ c.label }} {{ money(c.value) }}
               </span>
             </div>
 
@@ -241,8 +241,8 @@
                   <div v-for="(b, bi) in group.items" :key="bi" class="bom-row">
                     <span class="bom-name">{{ b.code }}{{ b.sku_code ? ' / ' + b.sku_code : '' }}</span>
                     <span>× {{ b.quantity }}</span>
-                    <span>¥{{ formatPrice(b.unit_cost) }}</span>
-                    <span class="bom-subtotal">¥{{ formatPrice(b.subtotal) }}</span>
+                    <span>{{ money(b.unit_cost) }}</span>
+                    <span class="bom-subtotal">{{ money(b.subtotal) }}</span>
                   </div>
                 </div>
               </div>
@@ -255,7 +255,7 @@
     <template #footer>
       <div class="dialog-footer">
         <span v-if="stats" class="footer-note">
-          共 {{ stats.count }} 条快照 · 当前成本 ¥{{ formatPrice(stats.current) }}
+          共 {{ stats.count }} 条快照 · 当前成本 {{ money(stats.current) }}
         </span>
         <span v-else class="footer-note">成本变化后会自动生成快照</span>
         <el-button type="primary" @click="dialogVisible = false">关闭</el-button>
@@ -278,6 +278,10 @@ const props = defineProps({
     default: null
   },
   isMobile: {
+    type: Boolean,
+    default: false
+  },
+  maskMoney: {
     type: Boolean,
     default: false
   }
@@ -332,6 +336,10 @@ const formatPrice = (v) => {
   const n = Number(v) || 0
   return n.toFixed(2)
 }
+
+// 隐藏金额参数：统一显示为 *
+const money = (v) => (props.maskMoney ? '***' : `¥${formatPrice(v)}`)
+const signed = (v) => (props.maskMoney ? '***' : formatSigned(v))
 
 const formatTime = (iso) => {
   return iso ? new Date(iso).toLocaleString('zh-CN') : '-'

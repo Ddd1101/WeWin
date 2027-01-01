@@ -13,19 +13,19 @@
       </div>
       <div class="cost-item">
         <span class="label">工费：</span>
-        <span class="value">¥{{ form.labor_cost.toFixed(2) }}</span>
+        <span class="value">{{ moneyText(form.labor_cost) }}</span>
       </div>
       <div class="cost-item">
         <span class="label">弹性成本：</span>
-        <span class="value">¥{{ form.elastic_cost.toFixed(2) }}</span>
+        <span class="value">{{ moneyText(form.elastic_cost) }}</span>
       </div>
       <div class="cost-item total">
         <span class="label">总成本：</span>
-        <span class="value">¥{{ totalCost.toFixed(2) }}</span>
+        <span class="value">{{ moneyText(totalCost) }}</span>
       </div>
       <div v-if="form.selling_price > 0" class="cost-item profit">
         <span class="label">利润：</span>
-        <span class="value">¥{{ profit.toFixed(2) }} ({{ profitRate.toFixed(1) }}%)</span>
+        <span class="value">{{ maskMoney ? '***' : `¥${profit.toFixed(2)} (${profitRate.toFixed(1)}%)` }}</span>
       </div>
     </div>
     <el-divider content-position="left" style="margin: 15px 0;">串珠组成</el-divider>
@@ -56,7 +56,7 @@
               <span class="item-name">{{ bead.bead_name }}</span>
               <span class="item-code">{{ bead.bead_code }}</span>
               <span class="item-price">{{ skuLabel(bead) }}</span>
-              <span class="item-price">单价: ¥{{ safePrice(bead.cost_price) }}</span>
+              <span class="item-price">单价: {{ moneyText(bead.cost_price) }}</span>
             </div>
           </div>
           <div class="item-controls">
@@ -67,7 +67,7 @@
               size="small" 
               style="width: 90px;"
             />
-            <span class="item-subtotal">小计: ¥{{ safePrice(safeCalculate(bead.cost_price, bead.quantity)) }}</span>
+            <span class="item-subtotal">小计: {{ moneyText(safeCalculate(bead.cost_price, bead.quantity)) }}</span>
             <el-button 
               size="small" 
               type="danger" 
@@ -114,7 +114,7 @@
               <span class="item-name">{{ acc.accessory_name }}</span>
               <span class="item-code">{{ acc.accessory_code }}</span>
               <span class="item-price">{{ skuLabel(acc) }}</span>
-              <span class="item-price">单价: ¥{{ safePrice(acc.cost_price) }}</span>
+              <span class="item-price">单价: {{ moneyText(acc.cost_price) }}</span>
             </div>
           </div>
           <div class="item-controls">
@@ -125,7 +125,7 @@
               size="small" 
               style="width: 90px;"
             />
-            <span class="item-subtotal">小计: ¥{{ safePrice(safeCalculate(acc.cost_price, acc.quantity)) }}</span>
+            <span class="item-subtotal">小计: {{ moneyText(safeCalculate(acc.cost_price, acc.quantity)) }}</span>
             <el-button 
               size="small" 
               type="danger" 
@@ -190,7 +190,7 @@
             <div class="product-code">{{ bead.code }}</div>
             <h4 class="product-name">{{ bead.name }}</h4>
             <div class="product-meta">
-              <span class="product-price">¥{{ bead.cost_price.toFixed(2) }}/g</span>
+              <span class="product-price">{{ maskMoney ? '***' : `¥${bead.cost_price.toFixed(2)}/g` }}</span>
               <span v-if="bead.weight" class="product-weight">{{ bead.weight?.toFixed(2) }}g</span>
             </div>
             <div class="product-badges">
@@ -275,7 +275,7 @@
             <div class="product-code">{{ accessory.code }}</div>
             <h4 class="product-name">{{ accessory.name }}</h4>
             <div class="product-meta">
-              <span class="product-price">¥{{ accessory.cost_price.toFixed(2) }}</span>
+              <span class="product-price">{{ moneyText(accessory.cost_price) }}</span>
             </div>
             <div class="product-badges"><span class="badge quality-badge">{{ accessory.skus?.length || 0 }} 个SKU</span></div>
             <el-select
@@ -325,6 +325,11 @@ const props = defineProps({
     required: true
   },
   isMobile: {
+    type: Boolean,
+    default: false
+  },
+  // 是否将金额相关参数隐藏为 *
+  maskMoney: {
     type: Boolean,
     default: false
   }
@@ -420,6 +425,9 @@ const safePrice = (price) => {
   return num.toFixed(2)
 }
 
+// 隐藏金额参数：统一显示为 *
+const moneyText = (price) => (props.maskMoney ? '***' : `¥${safePrice(price)}`)
+
 // 监听成品组成变化，自动计算成本价格
 watch([
   () => props.form.beads,
@@ -487,10 +495,10 @@ const skuLabel = (item, prefix = '') => {
   const parts = [sku.sku_name || sku.name, sku.size ? `${sku.size}mm` : '', sku.weight ? `${Number(sku.weight).toFixed(2)}g` : '']
   // 添加采购成本或成本价格信息
   if (sku.purchase_cost !== undefined && sku.purchase_cost !== null && sku.purchase_cost !== '') {
-    parts.push(`${Number(sku.purchase_cost).toFixed(2)}元/g`)
+    parts.push(props.maskMoney ? '***' : `${Number(sku.purchase_cost).toFixed(2)}元/g`)
   }
   if (sku.cost_price !== undefined && sku.cost_price !== null && sku.cost_price !== '') {
-    parts.push(`${Number(sku.cost_price).toFixed(2)}元`)
+    parts.push(props.maskMoney ? '***' : `${Number(sku.cost_price).toFixed(2)}元`)
   }
   return `${prefix}${parts.filter(Boolean).join(' / ')}`
 }

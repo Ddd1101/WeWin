@@ -45,7 +45,7 @@
             <table class="detail-table" v-if="scope.row.finished.beads.length > 0">
               <thead>
                 <tr>
-                  <th colspan="9" class="detail-table-header">串珠（{{ scope.row.finished.beads.length }}种，共{{ calculateBeadsQuantity(scope.row.finished.beads) }}颗，小计 ¥{{ calculateBeadsTotal(scope.row.finished.beads).toFixed(2) }}）</th>
+                  <th colspan="9" class="detail-table-header">串珠（{{ scope.row.finished.beads.length }}种，共{{ calculateBeadsQuantity(scope.row.finished.beads) }}颗，小计 {{ moneyText(calculateBeadsTotal(scope.row.finished.beads)) }}）</th>
                 </tr>
                 <tr>
                   <th style="width:36px"></th>
@@ -65,18 +65,18 @@
                   <td>{{ bead.bead_code || '-' }}</td>
                   <td>{{ bead.sku?.name || bead.sku?.sku_name || bead.bead_name }}</td>
                   <td>{{ bead.quantity }}</td>
-                  <td>¥{{ formatPrice(bead.bead_purchase_cost, 2) }}/g</td>
-                  <td>¥{{ bead.bead_cost_price.toFixed(2) }}</td>
+                  <td>{{ maskText('¥' + formatPrice(bead.bead_purchase_cost, 2) + '/g') }}</td>
+                  <td>{{ moneyText(bead.bead_cost_price) }}</td>
                   <td>{{ bead.bead_size ? bead.bead_size + 'mm' : '-' }}</td>
                   <td>{{ bead.bead_quality_level || '-' }}</td>
-                  <td>¥{{ (bead.bead_cost_price * bead.quantity).toFixed(2) }}</td>
+                  <td>{{ moneyText(bead.bead_cost_price * bead.quantity) }}</td>
                 </tr>
               </tbody>
             </table>
             <table class="detail-table" v-if="scope.row.finished.accessories.length > 0">
               <thead>
                 <tr>
-                  <th colspan="6" class="detail-table-header">配件（{{ scope.row.finished.accessories.length }}种，共{{ calculateAccessoriesQuantity(scope.row.finished.accessories) }}个，小计 ¥{{ calculateAccessoriesTotal(scope.row.finished.accessories).toFixed(2) }}）</th>
+                  <th colspan="6" class="detail-table-header">配件（{{ scope.row.finished.accessories.length }}种，共{{ calculateAccessoriesQuantity(scope.row.finished.accessories) }}个，小计 {{ moneyText(calculateAccessoriesTotal(scope.row.finished.accessories)) }}）</th>
                 </tr>
                 <tr>
                   <th style="width:36px"></th>
@@ -93,14 +93,14 @@
                   <td>{{ acc.accessory_code || '-' }}</td>
                   <td>{{ acc.sku?.name || acc.sku?.sku_name || acc.accessory_name }}</td>
                   <td>{{ acc.quantity }}</td>
-                  <td>¥{{ acc.accessory_cost_price.toFixed(2) }}</td>
-                  <td>¥{{ (acc.accessory_cost_price * acc.quantity).toFixed(2) }}</td>
+                  <td>{{ moneyText(acc.accessory_cost_price) }}</td>
+                  <td>{{ moneyText(acc.accessory_cost_price * acc.quantity) }}</td>
                 </tr>
               </tbody>
             </table>
             <div class="detail-summary">
-              <span>工费: ¥{{ scope.row.finished.labor_cost.toFixed(2) }}</span>
-              <span>弹性成本: ¥{{ scope.row.finished.elastic_cost.toFixed(2) }}</span>
+              <span>工费: {{ moneyText(scope.row.finished.labor_cost) }}</span>
+              <span>弹性成本: {{ moneyText(scope.row.finished.elastic_cost) }}</span>
             </div>
             <div v-if="scope.row.finished.cost_summary" class="cost-monitor">
               <span class="cost-monitor-item highest">历史最高: {{ formatCostMonitor(scope.row.finished.cost_summary.highest_cost) }}</span>
@@ -122,10 +122,10 @@
               </el-table-column>
               <el-table-column prop="color" label="颜色" width="100" />
               <el-table-column label="采购成本(元/克)" width="110">
-                <template #default="skuScope">¥{{ formatPrice(skuScope.row.purchase_cost, 2) }}</template>
+                <template #default="skuScope">{{ moneyText(skuScope.row.purchase_cost) }}</template>
               </el-table-column>
               <el-table-column label="成本" width="100">
-                <template #default="skuScope">¥{{ formatPrice(skuScope.row.cost_price) }}</template>
+                <template #default="skuScope">{{ moneyText(skuScope.row.cost_price) }}</template>
               </el-table-column>
               <el-table-column v-if="scope.row.product_type === 'bead'" label="克重" width="90">
                 <template #default="skuScope">{{ formatPrice(skuScope.row.weight, 2) }}g</template>
@@ -134,7 +134,7 @@
                 <template #default="skuScope">{{ skuScope.row.quality_level || '-' }}</template>
               </el-table-column>
               <el-table-column label="售价" width="100">
-                <template #default="skuScope">¥{{ formatPrice(skuScope.row.selling_price) }}</template>
+                <template #default="skuScope">{{ moneyText(skuScope.row.selling_price) }}</template>
               </el-table-column>
               <el-table-column prop="location" label="库位" width="100" />
               <el-table-column prop="supplier" label="供应商" width="120" />
@@ -178,26 +178,26 @@
       <!-- 只对串珠显示采购成本 -->
       <el-table-column v-if="props.products.some(p => p.product_type === 'bead')" label="采购成本(元/克)" width="130">
         <template #default="scope">
-          {{ scope.row.product_type === 'bead' ? '¥' + formatPrice(getDefaultSku(scope.row)?.purchase_cost, 2) : '-' }}
+          {{ scope.row.product_type === 'bead' ? moneyText(getDefaultSku(scope.row)?.purchase_cost) : '-' }}
         </template>
       </el-table-column>
       <!-- 显示成本价格 -->
       <el-table-column label="成本价格" width="100">
         <template #default="scope">
-          ¥{{ formatPrice(scope.row.product_type === 'finished' ? scope.row.cost_price : getListCost(scope.row)) }}
+          {{ moneyText(scope.row.product_type === 'finished' ? scope.row.cost_price : getListCost(scope.row)) }}
         </template>
       </el-table-column>
       <!-- 显示售卖价格 -->
       <el-table-column label="售卖价格" width="100">
         <template #default="scope">
-          ¥{{ formatPrice(scope.row.product_type === 'finished' ? scope.row.selling_price : getDefaultSku(scope.row)?.selling_price) }}
+          {{ moneyText(scope.row.product_type === 'finished' ? scope.row.selling_price : getDefaultSku(scope.row)?.selling_price) }}
         </template>
       </el-table-column>
       <!-- 显示利润率 -->
       <el-table-column v-if="props.products.some(p => p.product_type === 'finished')" label="利润率" width="90">
         <template #default="scope">
           <span v-if="scope.row.product_type === 'finished' && scope.row.selling_price > 0" :style="{ color: calculateProfitRate(scope.row, scope.row.finished) >= 30 ? '#10b981' : calculateProfitRate(scope.row, scope.row.finished) >= 15 ? '#f59e0b' : '#ef4444' }">
-            {{ calculateProfitRate(scope.row, scope.row.finished) }}%
+            {{ maskText(calculateProfitRate(scope.row, scope.row.finished) + '%') }}
           </span>
           <span v-else style="color: #999">-</span>
         </template>
@@ -206,7 +206,7 @@
       <el-table-column v-if="props.products.some(p => p.product_type === 'finished')" label="利润" width="90">
         <template #default="scope">
           <span v-if="scope.row.product_type === 'finished'" :style="{ color: (scope.row.selling_price - scope.row.cost_price) >= 0 ? '#10b981' : '#ef4444' }">
-            ¥{{ (scope.row.selling_price - scope.row.cost_price).toFixed(2) }}
+            {{ moneyText(scope.row.selling_price - scope.row.cost_price) }}
           </span>
           <span v-else style="color: #999">-</span>
         </template>
@@ -251,8 +251,8 @@
             <div class="mobile-card-name">{{ row.name }}</div>
             <div class="mobile-card-code">{{ row.code }}</div>
             <div class="mobile-card-prices">
-              <span class="mobile-price">成本: ¥{{ formatPrice(row.product_type === 'finished' ? row.cost_price : getListCost(row)) }}</span>
-              <span class="mobile-price">售价: ¥{{ formatPrice(row.product_type === 'finished' ? row.selling_price : getDefaultSku(row)?.selling_price) }}</span>
+              <span class="mobile-price">成本: {{ moneyText(row.product_type === 'finished' ? row.cost_price : getListCost(row)) }}</span>
+              <span class="mobile-price">售价: {{ moneyText(row.product_type === 'finished' ? row.selling_price : getDefaultSku(row)?.selling_price) }}</span>
             </div>
           </div>
           <div class="mobile-card-right">
@@ -269,7 +269,7 @@
             <table class="detail-table mobile-detail-table" v-if="row.finished.beads.length > 0">
               <thead>
                 <tr>
-                  <th colspan="9" class="detail-table-header">串珠（{{ row.finished.beads.length }}种，共{{ calculateBeadsQuantity(row.finished.beads) }}颗，小计 ¥{{ calculateBeadsTotal(row.finished.beads).toFixed(2) }}）</th>
+                  <th colspan="9" class="detail-table-header">串珠（{{ row.finished.beads.length }}种，共{{ calculateBeadsQuantity(row.finished.beads) }}颗，小计 {{ moneyText(calculateBeadsTotal(row.finished.beads)) }}）</th>
                 </tr>
                 <tr>
                   <th style="width:28px"></th>
@@ -289,18 +289,18 @@
                   <td>{{ bead.bead_code || '-' }}</td>
                   <td>{{ bead.sku?.name || bead.sku?.sku_name || bead.bead_name }}</td>
                   <td>{{ bead.quantity }}</td>
-                  <td>¥{{ formatPrice(bead.bead_purchase_cost, 2) }}/g</td>
-                  <td>¥{{ bead.bead_cost_price.toFixed(2) }}</td>
+                  <td>{{ maskText('¥' + formatPrice(bead.bead_purchase_cost, 2) + '/g') }}</td>
+                  <td>{{ moneyText(bead.bead_cost_price) }}</td>
                   <td>{{ bead.bead_size ? bead.bead_size + 'mm' : '-' }}</td>
                   <td>{{ bead.bead_quality_level || '-' }}</td>
-                  <td>¥{{ (bead.bead_cost_price * bead.quantity).toFixed(2) }}</td>
+                  <td>{{ moneyText(bead.bead_cost_price * bead.quantity) }}</td>
                 </tr>
               </tbody>
             </table>
             <table class="detail-table mobile-detail-table" v-if="row.finished.accessories.length > 0">
               <thead>
                 <tr>
-                  <th colspan="6" class="detail-table-header">配件（{{ row.finished.accessories.length }}种，共{{ calculateAccessoriesQuantity(row.finished.accessories) }}个，小计 ¥{{ calculateAccessoriesTotal(row.finished.accessories).toFixed(2) }}）</th>
+                  <th colspan="6" class="detail-table-header">配件（{{ row.finished.accessories.length }}种，共{{ calculateAccessoriesQuantity(row.finished.accessories) }}个，小计 {{ moneyText(calculateAccessoriesTotal(row.finished.accessories)) }}）</th>
                 </tr>
                 <tr>
                   <th style="width:28px"></th>
@@ -317,14 +317,14 @@
                   <td>{{ acc.accessory_code || '-' }}</td>
                   <td>{{ acc.sku?.name || acc.sku?.sku_name || acc.accessory_name }}</td>
                   <td>{{ acc.quantity }}</td>
-                  <td>¥{{ acc.accessory_cost_price.toFixed(2) }}</td>
-                  <td>¥{{ (acc.accessory_cost_price * acc.quantity).toFixed(2) }}</td>
+                  <td>{{ moneyText(acc.accessory_cost_price) }}</td>
+                  <td>{{ moneyText(acc.accessory_cost_price * acc.quantity) }}</td>
                 </tr>
               </tbody>
             </table>
             <div class="detail-summary">
-              <span>工费: ¥{{ row.finished.labor_cost.toFixed(2) }}</span>
-              <span>弹性成本: ¥{{ row.finished.elastic_cost.toFixed(2) }}</span>
+              <span>工费: {{ moneyText(row.finished.labor_cost) }}</span>
+              <span>弹性成本: {{ moneyText(row.finished.elastic_cost) }}</span>
             </div>
             <div v-if="row.finished.cost_summary" class="cost-monitor">
               <span class="cost-monitor-item highest">历史最高: {{ formatCostMonitor(row.finished.cost_summary.highest_cost) }}</span>
@@ -341,8 +341,8 @@
                 <div class="mobile-sku-row"><span class="mobile-sku-label">编码:</span> {{ sku.sku_code }}</div>
                 <div class="mobile-sku-row"><span class="mobile-sku-label">名称:</span> {{ sku.sku_name || sku.name || '-' }}</div>
                 <div class="mobile-sku-row"><span class="mobile-sku-label">规格:</span> {{ sku.size ? sku.size + 'mm' : '-' }}</div>
-                <div class="mobile-sku-row"><span class="mobile-sku-label">成本:</span> ¥{{ formatPrice(sku.cost_price) }}</div>
-                <div class="mobile-sku-row"><span class="mobile-sku-label">售价:</span> ¥{{ formatPrice(sku.selling_price) }}</div>
+                <div class="mobile-sku-row"><span class="mobile-sku-label">成本:</span> {{ moneyText(sku.cost_price) }}</div>
+                <div class="mobile-sku-row"><span class="mobile-sku-label">售价:</span> {{ moneyText(sku.selling_price) }}</div>
                 <div v-if="row.product_type === 'bead'" class="mobile-sku-row"><span class="mobile-sku-label">克重:</span> {{ formatPrice(sku.weight, 2) }}g</div>
                 <div class="mobile-sku-row"><span class="mobile-sku-label">品质:</span> {{ sku.quality_level || '-' }}</div>
                 <el-tag v-if="sku.is_default" size="small" style="margin-top:4px">默认</el-tag>
@@ -365,10 +365,10 @@
     <el-empty v-if="filteredProducts.length === 0 && !loading" description="暂无数据" />
 
     <!-- 模拟克价对话框 -->
-    <PriceSimulateDialog v-model="simulateVisible" :row="simulateRow" :is-mobile="isMobile" />
+    <PriceSimulateDialog v-model="simulateVisible" :row="simulateRow" :is-mobile="isMobile" :mask-money="maskMoney" />
 
     <!-- 成本历史对话框 -->
-    <FinishedCostHistoryDialog v-model="costHistoryVisible" :row="costHistoryRow" :is-mobile="isMobile" />
+    <FinishedCostHistoryDialog v-model="costHistoryVisible" :row="costHistoryRow" :is-mobile="isMobile" :mask-money="maskMoney" />
   </div>
 </template>
 
@@ -432,6 +432,11 @@ const props = defineProps({
     default: () => []
   },
   hideProductType: {
+    type: Boolean,
+    default: false
+  },
+  // 是否将金额相关参数隐藏为 *
+  maskMoney: {
     type: Boolean,
     default: false
   }
@@ -523,7 +528,12 @@ const formatPrice = (value, digits = 2) => {
   return num.toFixed(digits)
 }
 
+// 企业用户普通账户：金额类参数统一显示为 *
+const maskText = (text) => (props.maskMoney ? '***' : text)
+const moneyText = (value, digits = 2) => (props.maskMoney ? '***' : `¥${formatPrice(value, digits)}`)
+
 const formatCostMonitor = (value) => {
+  if (props.maskMoney) return '***'
   if (value === null || value === undefined) return '—'
   return '¥' + Number(value).toFixed(2)
 }

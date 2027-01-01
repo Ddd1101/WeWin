@@ -1,5 +1,5 @@
 <template>
-  <ProductWorkspace page-title="饰品商品" :tabs="tabs" default-tab="finished" />
+  <ProductWorkspace page-title="饰品商品" :tabs="tabs" default-tab="finished" mask-money />
 </template>
 
 <script setup>
