@@ -3,7 +3,7 @@
     <el-card class="main-card">
       <template #header>
         <div class="card-header">
-          <span class="title">商品管理</span>
+          <span class="title">{{ pageTitle }}</span>
           <div class="header-actions">
             <el-button v-if="selectedIds.length > 0" type="danger" size="small" @click="handleBatchDelete">
               批量删除 ({{ selectedIds.length }})
@@ -24,49 +24,13 @@
           </div>
         </div>
       </template>
-      
+
       <el-tabs v-model="activeTab" @tab-change="handleTabChange" class="product-tabs">
-        <el-tab-pane label="手串成品" name="finished">
+        <el-tab-pane v-for="tab in tabs" :key="tab.name" :label="tab.label" :name="tab.name">
           <template #label>
             <span class="tab-label">
-              <el-icon><Grid /></el-icon>
-              手串成品
-            </span>
-          </template>
-        </el-tab-pane>
-
-        <el-tab-pane label="串珠" name="bead">
-          <template #label>
-            <span class="tab-label">
-              <el-icon><CircleCheck /></el-icon>
-              串珠
-            </span>
-          </template>
-        </el-tab-pane>
-
-        <el-tab-pane label="手串配件" name="accessory">
-          <template #label>
-            <span class="tab-label">
-              <el-icon><Box /></el-icon>
-              手串配件
-            </span>
-          </template>
-        </el-tab-pane>
-
-        <el-tab-pane label="童装" name="children_clothing">
-          <template #label>
-            <span class="tab-label">
-              <el-icon><ShoppingBag /></el-icon>
-              童装
-            </span>
-          </template>
-        </el-tab-pane>
-
-        <el-tab-pane label="童装成本表" name="children_clothing_costs">
-          <template #label>
-            <span class="tab-label">
-              <el-icon><Coin /></el-icon>
-              童装成本表
+              <el-icon><component :is="iconMap[tab.icon]" /></el-icon>
+              {{ tab.label }}
             </span>
           </template>
         </el-tab-pane>
@@ -102,7 +66,7 @@
         </div>
       </template>
     </el-card>
-    
+
     <ProductFormDialog
       v-model="dialogVisible"
       :product-type="addProductType"
@@ -114,17 +78,51 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, defineAsyncComponent, onUnmounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted, defineAsyncComponent, onUnmounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Grid, CircleCheck, Box, ShoppingBag, Coin, Download } from '@element-plus/icons-vue'
 import { getProducts, deleteProduct, getProductDetail } from '@/api'
 import { exportFinishedProducts } from '@/utils/exportProducts'
 import ProductFormDialog from './ProductFormDialog.vue'
 
+const props = defineProps({
+  pageTitle: { type: String, default: '商品管理' },
+  tabs: { type: Array, required: true },
+  defaultTab: { type: String, default: '' },
+})
+
 // 产品表格组件
 const ProductTable = defineAsyncComponent(() => import('../components/ProductTable.vue'))
 // 童装成本表组件
 const ChildrenClothingCosts = defineAsyncComponent(() => import('../ChildrenClothingCosts.vue'))
+
+const iconMap = { Grid, CircleCheck, Box, ShoppingBag, Coin }
+
+const route = useRoute()
+const router = useRouter()
+
+const tabNames = computed(() => props.tabs.map((t) => t.name))
+
+const resolveTab = (name) => {
+  if (name && tabNames.value.includes(name)) return name
+  if (props.defaultTab && tabNames.value.includes(props.defaultTab)) return props.defaultTab
+  return props.tabs[0].name
+}
+
+// 当前选中的标签页（支持通过 URL query 指定）
+const activeTab = ref(resolveTab(route.query.tab))
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    const next = resolveTab(tab)
+    if (next !== activeTab.value) {
+      activeTab.value = next
+      handleTabChange()
+    }
+  }
+)
 
 // 手机端检测
 const isMobile = ref(false)
@@ -162,8 +160,6 @@ const pagination = reactive({
 const dialogVisible = ref(false)
 const editData = ref(null)
 const addProductType = ref('')
-// 当前选中的标签页
-const activeTab = ref('finished')
 // 排序状态
 const sortState = reactive({
   prop: '',
@@ -232,14 +228,22 @@ const handleExportProducts = async () => {
 }
 
 // 监听标签页切换
-const handleTabChange = () => {
+const handleTabChange = (name) => {
+  const target = typeof name === 'string' ? name : activeTab.value
+  if (route.query.tab !== target) {
+    router.replace({ path: route.path, query: { ...route.query, tab: target } })
+  }
   selectedIds.value = []
   pagination.currentPage = 1
   filterForm.is_active = ''
   sortState.prop = ''
   sortState.order = ''
   // 童装成本表不使用商品列表数据
-  if (activeTab.value === 'children_clothing_costs') return
+  if (target === 'children_clothing_costs') {
+    products.value = []
+    pagination.total = 0
+    return
+  }
   fetchProducts()
 }
 
@@ -347,7 +351,9 @@ const handleBatchDelete = () => {
 
 // 初始化
 onMounted(() => {
-  fetchProducts()
+  if (activeTab.value !== 'children_clothing_costs') {
+    fetchProducts()
+  }
 })
 </script>
 

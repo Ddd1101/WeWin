@@ -71,14 +71,30 @@ const routes = [
       {
         path: "products",
         name: "Products",
-        component: () => import("../views/products/Products.vue"),
         meta: { title: "商品管理", icon: "Goods" },
+        redirect: "/products/accessories",
+        children: [
+          {
+            path: "accessories",
+            name: "AccessoryProducts",
+            component: () => import("../views/products/AccessoriesProducts.vue"),
+            meta: { title: "饰品商品", icon: "Goods" },
+          },
+          {
+            path: "children",
+            name: "ChildrenProducts",
+            component: () => import("../views/products/ChildrenProducts.vue"),
+            meta: { title: "童装管理", icon: "ShoppingBag" },
+          },
+        ],
       },
       {
         path: "children-clothing-costs",
-        name: "ChildrenClothingCosts",
-        component: () => import("../views/ChildrenClothingCosts.vue"),
-        meta: { title: "童装成本表", icon: "ShoppingBag", hidden: true },
+        redirect: {
+          path: "/products/children",
+          query: { tab: "children_clothing_costs" },
+        },
+        meta: { hidden: true },
       },
       {
         path: "inventory",
